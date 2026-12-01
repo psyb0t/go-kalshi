@@ -2600,6 +2600,9 @@ type CreateOrderWithExitTriggerRequest struct {
 
 // CreateQuoteRequest defines model for CreateQuoteRequest.
 type CreateQuoteRequest struct {
+	// AllowedLegMisses The `allowed_leg_misses` of the RFQ, as you priced it. Required when that value is above `0`: a quote on a combo that allows leg misses is rejected with `allowed_leg_misses_required` unless it states the same value, and with `allowed_leg_misses_mismatch` if it states another. Optional otherwise; `0` and omitting it mean the same.
+	AllowedLegMisses *int `json:"allowed_leg_misses,omitempty"`
+
 	// NoBid Fixed-point US dollar string. Most request fields accept 2-4 decimal places (e.g., "0.56", "0.5600"); responses emit up to 6. Valid quote intervals for a given market are constrained by that market's price level structure.
 	//
 	// Example: 0.5600
@@ -2650,6 +2653,9 @@ type CreateRFQBatchChild struct {
 
 // CreateRFQBatchQuoteRequest defines model for CreateRFQBatchQuoteRequest.
 type CreateRFQBatchQuoteRequest struct {
+	// AllowedLegMisses The `allowed_leg_misses` of the batch's child RFQs, as you priced it. Required when that value is above `0`: a quote on a combo that allows leg misses is rejected with `allowed_leg_misses_required` unless it states the same value, and with `allowed_leg_misses_mismatch` if it states another. Optional otherwise; `0` and omitting it mean the same.
+	AllowedLegMisses *int `json:"allowed_leg_misses,omitempty"`
+
 	// PostOnly If true, your resting orders are cancelled rather than crossed if they would take liquidity. Defaults to false.
 	PostOnly *bool `json:"post_only,omitempty"`
 
@@ -4421,7 +4427,9 @@ type MaintenanceWindow struct {
 
 // Market defines model for Market.
 type Market struct {
-	CanCloseEarly bool `json:"can_close_early"`
+	// AllowedLegMisses For a combo market (`mve_collection_ticker` is set), the number of selected legs that may lose while the market still resolves Yes. `0` is a standard combo, in which every selected leg must win. The value is a property of the collection and never changes. Present on every combo market and omitted otherwise, except for a combo whose collection no longer exists: its rule is unknown and the field is omitted. Do not treat a combo without it as standard.
+	AllowedLegMisses *int `json:"allowed_leg_misses,omitempty"`
+	CanCloseEarly    bool `json:"can_close_early"`
 
 	// CapStrike Maximum expiration value that leads to a YES settlement
 	CapStrike   *float64  `json:"cap_strike,omitempty"`
@@ -4788,7 +4796,8 @@ type MultivariateEventCollection struct {
 	// IsAllYes [DEPRECATED - Use associated_events instead] Whether the collection requires that only the market side of 'yes' may be used.
 	IsAllYes bool `json:"is_all_yes"`
 
-	// IsOrdered Whether the collection is ordered. If true, the order of markets passed into Create affects the output. If false, the order does not matter.
+	// IsOrdered Legacy field. Always false.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	IsOrdered bool `json:"is_ordered"`
 
 	// IsSingleMarketPerEvent [DEPRECATED - Use associated_events instead] Whether the collection accepts multiple markets from the same event passed into Create.
@@ -5246,6 +5255,9 @@ type QuoteStatus string
 
 // RFQ defines model for RFQ.
 type RFQ struct {
+	// AllowedLegMisses For an RFQ on a combo (`mve_collection_ticker` is set), the number of selected legs that may lose while the combo still pays Yes. `0` is a standard combo, in which every selected leg must win. With `1`, a combo of N legs pays Yes when at least N-1 legs win. The value is a property of the collection and never changes. Present on every combo RFQ and omitted otherwise, except for a combo whose collection no longer exists: its rule is unknown, the field is omitted, and quotes on it are refused. Price a combo from this value, not from the collection ticker's name, and do not treat a combo without it as standard.
+	AllowedLegMisses *int `json:"allowed_leg_misses,omitempty"`
+
 	// CancellationReason Reason for RFQ cancellation if cancelled
 	CancellationReason string `json:"cancellation_reason,omitempty"`
 
@@ -6227,6 +6239,9 @@ type BadRequestError = ErrorResponse
 
 // ConflictError defines model for ConflictError.
 type ConflictError = ErrorResponse
+
+// CreateQuoteConflict defines model for CreateQuoteConflict.
+type CreateQuoteConflict = ErrorResponse
 
 // ForbiddenError defines model for ForbiddenError.
 type ForbiddenError = ErrorResponse
@@ -8922,7 +8937,7 @@ type ClientInterface interface {
 
 	// IntraExchangeInstanceTransferWithBody Intra Account Transfer
 	//
-	// Transfers funds within the same account.
+	// Transfers your funds between exchange shards, or between your Predictions and Perps accounts. Transfers between the Predictions and Perps accounts are not available to FCM members or self-clearing members.
 	//
 	// Subaccount-restricted API keys can only transfer between `event_contract` exchange indices, with `source_subaccount` and `destination_subaccount` both set to the key's subaccount.
 	//
@@ -8941,7 +8956,7 @@ type ClientInterface interface {
 
 	// IntraExchangeInstanceTransfer Intra Account Transfer
 	//
-	// Transfers funds within the same account.
+	// Transfers your funds between exchange shards, or between your Predictions and Perps accounts. Transfers between the Predictions and Perps accounts are not available to FCM members or self-clearing members.
 	//
 	// Subaccount-restricted API keys can only transfer between `event_contract` exchange indices, with `source_subaccount` and `destination_subaccount` both set to the key's subaccount.
 	//
@@ -12234,7 +12249,7 @@ func (c *Client) GetFills(ctx context.Context, params *GetFillsParams, reqEditor
 
 // IntraExchangeInstanceTransferWithBody Intra Account Transfer
 //
-// Transfers funds within the same account.
+// Transfers your funds between exchange shards, or between your Predictions and Perps accounts. Transfers between the Predictions and Perps accounts are not available to FCM members or self-clearing members.
 //
 // Subaccount-restricted API keys can only transfer between `event_contract` exchange indices, with `source_subaccount` and `destination_subaccount` both set to the key's subaccount.
 //
@@ -12263,7 +12278,7 @@ func (c *Client) IntraExchangeInstanceTransferWithBody(ctx context.Context, cont
 
 // IntraExchangeInstanceTransfer Intra Account Transfer
 //
-// Transfers funds within the same account.
+// Transfers your funds between exchange shards, or between your Predictions and Perps accounts. Transfers between the Predictions and Perps accounts are not available to FCM members or self-clearing members.
 //
 // Subaccount-restricted API keys can only transfer between `event_contract` exchange indices, with `source_subaccount` and `destination_subaccount` both set to the key's subaccount.
 //
@@ -23639,7 +23654,7 @@ type ClientWithResponsesInterface interface {
 
 	// IntraExchangeInstanceTransferWithBodyWithResponse Intra Account Transfer
 	//
-	// Transfers funds within the same account.
+	// Transfers your funds between exchange shards, or between your Predictions and Perps accounts. Transfers between the Predictions and Perps accounts are not available to FCM members or self-clearing members.
 	//
 	// Subaccount-restricted API keys can only transfer between `event_contract` exchange indices, with `source_subaccount` and `destination_subaccount` both set to the key's subaccount.
 	//
@@ -23658,7 +23673,7 @@ type ClientWithResponsesInterface interface {
 
 	// IntraExchangeInstanceTransferWithResponse Intra Account Transfer
 	//
-	// Transfers funds within the same account.
+	// Transfers your funds between exchange shards, or between your Predictions and Perps accounts. Transfers between the Predictions and Perps accounts are not available to FCM members or self-clearing members.
 	//
 	// Subaccount-restricted API keys can only transfer between `event_contract` exchange indices, with `source_subaccount` and `destination_subaccount` both set to the key's subaccount.
 	//
@@ -25023,6 +25038,11 @@ func (r GetQuotesResponse2) ContentType() string {
 	return ""
 }
 
+// CreateQuoteResponse2409Headers the declared response headers of an HTTP 409 response for CreateQuote
+type CreateQuoteResponse2409Headers struct {
+	XRetryAfter *int
+}
+
 type CreateQuoteResponse2 struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -25032,8 +25052,12 @@ type CreateQuoteResponse2 struct {
 	JSON400 *BadRequestError
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *UnauthorizedError
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *CreateQuoteConflict
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerError
+	// Headers409 the parsed response headers for an HTTP 409 response
+	Headers409 *CreateQuoteResponse2409Headers
 }
 
 // GetJSON201 returns the response for an HTTP 201 `application/json` response
@@ -25049,6 +25073,11 @@ func (r CreateQuoteResponse2) GetJSON400() *BadRequestError {
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r CreateQuoteResponse2) GetJSON401() *UnauthorizedError {
 	return r.JSON401
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r CreateQuoteResponse2) GetJSON409() *CreateQuoteConflict {
+	return r.JSON409
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -25837,6 +25866,11 @@ func (r GetRFQBatchQuotesResponse2) ContentType() string {
 	return ""
 }
 
+// CreateRFQBatchQuoteResponse2409Headers the declared response headers of an HTTP 409 response for CreateRFQBatchQuote
+type CreateRFQBatchQuoteResponse2409Headers struct {
+	XRetryAfter *int
+}
+
 type CreateRFQBatchQuoteResponse2 struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -25851,9 +25885,11 @@ type CreateRFQBatchQuoteResponse2 struct {
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFoundError
 	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *ConflictError
+	JSON409 *CreateQuoteConflict
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerError
+	// Headers409 the parsed response headers for an HTTP 409 response
+	Headers409 *CreateRFQBatchQuoteResponse2409Headers
 }
 
 // GetJSON201 returns the response for an HTTP 201 `application/json` response
@@ -25882,7 +25918,7 @@ func (r CreateRFQBatchQuoteResponse2) GetJSON404() *NotFoundError {
 }
 
 // GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r CreateRFQBatchQuoteResponse2) GetJSON409() *ConflictError {
+func (r CreateRFQBatchQuoteResponse2) GetJSON409() *CreateQuoteConflict {
 	return r.JSON409
 }
 
@@ -35235,7 +35271,7 @@ func (c *ClientWithResponses) GetFillsWithResponse(ctx context.Context, params *
 
 // IntraExchangeInstanceTransferWithBodyWithResponse Intra Account Transfer
 //
-// Transfers funds within the same account.
+// Transfers your funds between exchange shards, or between your Predictions and Perps accounts. Transfers between the Predictions and Perps accounts are not available to FCM members or self-clearing members.
 //
 // Subaccount-restricted API keys can only transfer between `event_contract` exchange indices, with `source_subaccount` and `destination_subaccount` both set to the key's subaccount.
 //
@@ -35260,7 +35296,7 @@ func (c *ClientWithResponses) IntraExchangeInstanceTransferWithBodyWithResponse(
 
 // IntraExchangeInstanceTransferWithResponse Intra Account Transfer
 //
-// Transfers funds within the same account.
+// Transfers your funds between exchange shards, or between your Predictions and Perps accounts. Transfers between the Predictions and Perps accounts are not available to FCM members or self-clearing members.
 //
 // Subaccount-restricted API keys can only transfer between `event_contract` exchange indices, with `source_subaccount` and `destination_subaccount` both set to the key's subaccount.
 //
@@ -36794,6 +36830,13 @@ func ParseCreateQuoteResponse2(rsp *http.Response) (*CreateQuoteResponse2, error
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest CreateQuoteConflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalServerError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -36801,6 +36844,19 @@ func ParseCreateQuoteResponse2(rsp *http.Response) (*CreateQuoteResponse2, error
 		}
 		response.JSON500 = &dest
 
+	}
+
+	switch {
+	case rsp.StatusCode == 409:
+		var headers CreateQuoteResponse2409Headers
+		if values := rsp.Header.Values("X-Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRetryAfter = &value
+		}
+		response.Headers409 = &headers
 	}
 
 	return response, nil
@@ -37455,7 +37511,7 @@ func ParseCreateRFQBatchQuoteResponse2(rsp *http.Response) (*CreateRFQBatchQuote
 		response.JSON404 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest ConflictError
+		var dest CreateQuoteConflict
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -37468,6 +37524,19 @@ func ParseCreateRFQBatchQuoteResponse2(rsp *http.Response) (*CreateRFQBatchQuote
 		}
 		response.JSON500 = &dest
 
+	}
+
+	switch {
+	case rsp.StatusCode == 409:
+		var headers CreateRFQBatchQuoteResponse2409Headers
+		if values := rsp.Header.Values("X-Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRetryAfter = &value
+		}
+		response.Headers409 = &headers
 	}
 
 	return response, nil

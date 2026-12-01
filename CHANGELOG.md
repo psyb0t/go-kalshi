@@ -2,6 +2,13 @@
 
 All notable changes per release. Versions follow [semver](https://semver.org).
 
+## v0.14.0, 2026-12-01
+
+- Breaking: in `perpsws`, `MarginTickerPayloadMsg.SettlementMarkPrice` and `MarginTickerPayloadMsg.LiquidationMarkPrice` change type from `*TickerPrice` to the new `*MarginTickerPayloadMsgSettlementMarkPrice` and `*MarginTickerPayloadMsgLiquidationMarkPrice`. Code that assigns these fields to a `*TickerPrice` must change. The new types have the same `Price` and `TsMs` fields.
+- Combo markets with allowed leg misses: `Market`, `RFQ`, `CreateQuoteRequest` and `CreateRFQBatchQuoteRequest` add `AllowedLegMisses`. A quote on a combo with a value above 0 must state the same value. The `ws` types `RfqCreatedPayloadMsg` and `RfqBatchCreatedPayloadMsg` add `AllowedLegMisses`, validated as at least 0.
+- `CreateQuote` and `CreateRFQBatchQuote` now parse HTTP 409 responses. `CreateQuoteResponse2` adds `JSON409`, `GetJSON409` and `Headers409`, and `CreateRFQBatchQuoteResponse2` adds `Headers409`. Both header types, `CreateQuoteResponse2409Headers` and `CreateRFQBatchQuoteResponse2409Headers`, carry `XRetryAfter` from the `X-Retry-After` header. The new type `CreateQuoteConflict` is an alias of `ErrorResponse` and is now the type of `CreateRFQBatchQuoteResponse2.JSON409`.
+- Doc comments: `MultivariateEventCollection.IsOrdered` is marked deprecated and always false. The intra account transfer methods say they also move funds between Predictions and Perps accounts. The ping heartbeat text in `ws` and `perpsws` now counts text and binary messages. The perps ticker channel docs describe `send_initial_snapshot` and the mark price fields.
+
 ## v0.13.0, 2026-11-28
 
 - The REST client adds flight disruption market endpoints: `GetFlights`, `GetFlightDisruptionAvailability` and `CreateFlightDisruptionMarket` (also `CreateFlightDisruptionMarketWithBody`), each with a `WithResponse` variant on `ClientWithResponses`. New types: `Flight`, `FlightCover` (`cancelled`, `delayed`, `either`), `FlightCoverEvent`, `FlightDelayBasis` (`arrival`, `departure`), `GetFlightsParams` and the request and response types.

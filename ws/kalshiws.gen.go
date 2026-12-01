@@ -44,7 +44,7 @@ const RootAddressTemplate = "/"
 //
 // WebSocket control frames for connection management.
 //
-// Kalshi sends a Ping frame (`0x9`) with body `heartbeat` after 10 seconds without sending a data message (a JSON text frame) on the connection.
+// Kalshi sends a Ping frame (`0x9`) with body `heartbeat` after 10 seconds without sending a data message (text or binary) on the connection.
 // Every data message Kalshi sends, and each heartbeat Ping, restarts that 10 seconds, so a connection that is receiving data can go a long time without a Ping.
 // Pong frames Kalshi sends in reply to your Pings do not restart it.
 // Do not treat a missing Ping as a dead connection; treat the connection as idle only when neither messages nor Pings arrive.
@@ -4527,6 +4527,8 @@ type RfqCreatedPayloadMsg struct {
 	CreatedTs time.Time `json:"created_ts"`
 	// Multivariate event collection ticker. Omitted for non-MVE RFQs.
 	MveCollectionTicker *string `json:"mve_collection_ticker,omitempty"`
+	// For an RFQ on a combo (`mve_collection_ticker` is set), the number of selected legs that may lose while the combo still pays Yes. `0` is a standard combo, in which every selected leg must win. A quote on a combo whose value is above `0` must state the same value. Omitted for non-MVE RFQs, and for a combo whose rule could not be read: do not treat a combo without it as standard.
+	AllowedLegMisses *int64 `json:"allowed_leg_misses,omitempty"`
 	// Selected legs for an MVE RFQ. Omitted when the array is empty.
 	MveSelectedLegs []RfqCreatedPayloadMsgMveSelectedLegsItem `json:"mve_selected_legs,omitempty"`
 	// Identifier of the RFQ batch this RFQ is a child of. Omitted for an RFQ outside a batch. A child can be quoted like a single RFQ, with these differences: a quote counts only for 30 seconds after it was sent, and resending an unchanged bid keeps its time priority only within those 30 seconds; nothing executes until every winning maker of the batch has confirmed, so a confirmed quote can still close without a fill; an accepted quote can't be cancelled, and not confirming it lapses with the same penalty as cancelling; and `rfq_creator_id` on its quote messages is the shared placeholder.
@@ -4559,6 +4561,11 @@ func (v *RfqCreatedPayloadMsg) UnmarshalJSON(data []byte) error {
 
 // Validate checks the constraints the schema declares for RfqCreatedPayloadMsg.
 func (v RfqCreatedPayloadMsg) Validate() error {
+	if v.AllowedLegMisses != nil {
+		if err := asyncapirt.CheckMinimum("allowed_leg_misses", float64((*v.AllowedLegMisses)), 0); err != nil {
+			return err
+		}
+	}
 	if v.MveSelectedLegs != nil {
 		if err := asyncapirt.CheckMinItems("mve_selected_legs", len(v.MveSelectedLegs), 1); err != nil {
 			return err
@@ -5247,6 +5254,8 @@ type RfqBatchCreatedPayloadMsg struct {
 	CreatorID string `json:"creator_id"`
 	// Timestamp when the RFQ batch was created
 	CreatedTs time.Time `json:"created_ts"`
+	// The number of selected legs that may lose while each child combo still pays Yes; every child of a batch shares one value. `0` is a standard combo. A batch quote must state the same value when it is above `0`. Omitted when the rule could not be read: do not treat the batch's combos as standard then.
+	AllowedLegMisses *int64 `json:"allowed_leg_misses,omitempty"`
 	// Distinct legs across the batch's combos, each listed once
 	Legs []RfqBatchCreatedPayloadMsgLegsItem `json:"legs"`
 	// The child RFQs, in the order they were requested
@@ -5279,6 +5288,11 @@ func (v *RfqBatchCreatedPayloadMsg) UnmarshalJSON(data []byte) error {
 
 // Validate checks the constraints the schema declares for RfqBatchCreatedPayloadMsg.
 func (v RfqBatchCreatedPayloadMsg) Validate() error {
+	if v.AllowedLegMisses != nil {
+		if err := asyncapirt.CheckMinimum("allowed_leg_misses", float64((*v.AllowedLegMisses)), 0); err != nil {
+			return err
+		}
+	}
 	for i0, item0 := range v.Legs {
 		if err := item0.Validate(); err != nil {
 			return ctxerrors.Wrap(err, fmt.Sprintf("%s[%d]", "legs", i0))

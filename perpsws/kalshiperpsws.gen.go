@@ -26,12 +26,14 @@ const (
 // RootAddressTemplate is the address of the Root channel.
 //
 // Main WebSocket connection endpoint.
-// Authentication is required during the WebSocket handshake.
+// Authentication is required during the WebSocket handshake. Clients requesting binary data
+// should verify the HTTP 101 response echoes `Sec-WebSocket-Protocol: kalshi.margin.sbe.v1`.
 const RootAddressTemplate = "/"
 
 // ControlFramesAddressTemplate is the address of the ControlFrames channel.
 //
-// Kalshi sends Ping frames every 10 seconds with body `heartbeat`.
+// Kalshi sends a Ping frame (`0x9`) with body `heartbeat` after 10 seconds without sending a text or binary data message on the connection.
+// Every data message Kalshi sends, and each heartbeat Ping, restarts that 10 seconds, so a connection that is receiving data can go a long time without a Ping.
 // Clients should respond with Pong frames.
 const ControlFramesAddressTemplate = "/"
 
@@ -92,7 +94,14 @@ const MarketLifecycleV2AddressTemplate = "market_lifecycle_v2"
 // price, top-of-book size, volume, open-interest, and optional reference/mark prices.
 //
 // Messages are coalesced to at most one per market per second (latest value wins
-// within the window).
+// within the window). Funding rate and `settlement_mark_price` refreshes do not send a
+// message on their own; the market's next message carries them.
+//
+// Set `send_initial_snapshot` on `subscribe`, or on `update_subscription` with `add_markets`,
+// to get the current values, when available, of each market in that command's `market_ticker`
+// or `market_tickers`. A subscription that names no markets covers every market but gets no
+// initial snapshot. Seed it from `GET /margin/markets`, which has every ticker value except
+// `funding_rate` and `last_trade_size_fp`.
 //
 // Requirements:
 // - no additional channel-level auth beyond the authenticated WebSocket connection
@@ -222,7 +231,7 @@ type SubscribeCommandPayloadParams struct {
 	Channels      []SubscribeCommandPayloadParamsChannelsItem `json:"channels"`
 	MarketTicker  *string                                     `json:"market_ticker,omitempty"`
 	MarketTickers []MarketTicker                              `json:"market_tickers,omitempty"`
-	// Sends an initial snapshot for ticker subscriptions.
+	// Sends an initial snapshot, when available, for each market named in `market_ticker` or `market_tickers` on ticker subscriptions. A ticker subscription that names no markets gets none.
 	//
 	// Default: false
 	SendInitialSnapshot *bool `json:"send_initial_snapshot,omitempty"`
@@ -2141,11 +2150,15 @@ type MarginTickerPayloadMsg struct {
 	OpenInterest string `json:"open_interest"`
 	// Total notional value of one sided open interest in dollars.
 	OpenInterestNotionalValueDollars string `json:"open_interest_notional_value_dollars"`
-	// Underlying reference index value scaled to one contract, when available (CF Benchmarks for crypto perps; Pyth for metals, commodities, and other Pyth-indexed perps). ts_ms is the index source timestamp.
-	ReferencePrice       *MarginTickerPayloadMsgReferencePrice `json:"reference_price,omitempty"`
-	SettlementMarkPrice  *TickerPrice                          `json:"settlement_mark_price,omitempty"`
-	LiquidationMarkPrice *TickerPrice                          `json:"liquidation_mark_price,omitempty"`
-	FundingRate          *FundingRate                          `json:"funding_rate,omitempty"`
+	// Underlying reference price scaled to one contract, from the market's underlying price source, when available. ts_ms is the source timestamp.
+	ReferencePrice *MarginTickerPayloadMsgReferencePrice `json:"reference_price,omitempty"`
+	// Running estimate of the settlement mark price, refreshed every few seconds.
+	// The mark applied at each 12:00 PM and 4:00 PM ET settlement is computed separately at that time and can differ from this estimate.
+	// Clearing members can read the applied marks from [`GET /margin/settlement_prices`](/api-reference/get-settlement-prices).
+	SettlementMarkPrice *MarginTickerPayloadMsgSettlementMarkPrice `json:"settlement_mark_price,omitempty"`
+	// Last published mark price used for margin and liquidation. ts_ms is when it was published.
+	LiquidationMarkPrice *MarginTickerPayloadMsgLiquidationMarkPrice `json:"liquidation_mark_price,omitempty"`
+	FundingRate          *FundingRate                                `json:"funding_rate,omitempty"`
 	// Unix timestamp in milliseconds.
 	TsMs int64 `json:"ts_ms"`
 }
@@ -2200,7 +2213,7 @@ func (v MarginTickerPayloadMsg) Validate() error {
 	return nil
 }
 
-// Underlying reference index value scaled to one contract, when available (CF Benchmarks for crypto perps; Pyth for metals, commodities, and other Pyth-indexed perps). ts_ms is the index source timestamp.
+// Underlying reference price scaled to one contract, from the market's underlying price source, when available. ts_ms is the source timestamp.
 type MarginTickerPayloadMsgReferencePrice struct {
 	// USD price as a fixed-point decimal string (4 decimals)
 	Price string `json:"price"`
@@ -2238,39 +2251,80 @@ func (v MarginTickerPayloadMsgReferencePrice) Validate() error {
 	return nil
 }
 
-type TickerPrice struct {
+// Running estimate of the settlement mark price, refreshed every few seconds.
+// The mark applied at each 12:00 PM and 4:00 PM ET settlement is computed separately at that time and can differ from this estimate.
+// Clearing members can read the applied marks from [`GET /margin/settlement_prices`](/api-reference/get-settlement-prices).
+type MarginTickerPayloadMsgSettlementMarkPrice struct {
 	// USD price as a fixed-point decimal string (4 decimals)
 	Price string `json:"price"`
 	// Unix timestamp in milliseconds.
 	TsMs int64 `json:"ts_ms"`
 }
 
-// UnmarshalJSON decodes TickerPrice strictly. Required properties must be
+// UnmarshalJSON decodes MarginTickerPayloadMsgSettlementMarkPrice strictly. Required properties must be
 // present and the decoded value must pass Validate.
-func (v *TickerPrice) UnmarshalJSON(data []byte) error {
-	members, err := asyncapirt.DecodeObject(data, "TickerPrice")
+func (v *MarginTickerPayloadMsgSettlementMarkPrice) UnmarshalJSON(data []byte) error {
+	members, err := asyncapirt.DecodeObject(data, "MarginTickerPayloadMsgSettlementMarkPrice")
 	if err != nil {
 		return err
 	}
 
-	if err := asyncapirt.RequireKeys("TickerPrice", members, "price", "ts_ms"); err != nil {
+	if err := asyncapirt.RequireKeys("MarginTickerPayloadMsgSettlementMarkPrice", members, "price", "ts_ms"); err != nil {
 		return err
 	}
 
-	type plain TickerPrice
+	type plain MarginTickerPayloadMsgSettlementMarkPrice
 
 	var decoded plain
 	if err := json.Unmarshal(data, &decoded); err != nil {
-		return asyncapirt.DecodeError("TickerPrice", err)
+		return asyncapirt.DecodeError("MarginTickerPayloadMsgSettlementMarkPrice", err)
 	}
 
-	*v = TickerPrice(decoded)
+	*v = MarginTickerPayloadMsgSettlementMarkPrice(decoded)
 
 	return v.Validate()
 }
 
-// Validate checks the constraints the schema declares for TickerPrice.
-func (v TickerPrice) Validate() error {
+// Validate checks the constraints the schema declares for MarginTickerPayloadMsgSettlementMarkPrice.
+func (v MarginTickerPayloadMsgSettlementMarkPrice) Validate() error {
+
+	return nil
+}
+
+// Last published mark price used for margin and liquidation. ts_ms is when it was published.
+type MarginTickerPayloadMsgLiquidationMarkPrice struct {
+	// USD price as a fixed-point decimal string (4 decimals)
+	Price string `json:"price"`
+	// Unix timestamp in milliseconds.
+	TsMs int64 `json:"ts_ms"`
+}
+
+// UnmarshalJSON decodes MarginTickerPayloadMsgLiquidationMarkPrice strictly. Required properties must be
+// present and the decoded value must pass Validate.
+func (v *MarginTickerPayloadMsgLiquidationMarkPrice) UnmarshalJSON(data []byte) error {
+	members, err := asyncapirt.DecodeObject(data, "MarginTickerPayloadMsgLiquidationMarkPrice")
+	if err != nil {
+		return err
+	}
+
+	if err := asyncapirt.RequireKeys("MarginTickerPayloadMsgLiquidationMarkPrice", members, "price", "ts_ms"); err != nil {
+		return err
+	}
+
+	type plain MarginTickerPayloadMsgLiquidationMarkPrice
+
+	var decoded plain
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return asyncapirt.DecodeError("MarginTickerPayloadMsgLiquidationMarkPrice", err)
+	}
+
+	*v = MarginTickerPayloadMsgLiquidationMarkPrice(decoded)
+
+	return v.Validate()
+}
+
+// Validate checks the constraints the schema declares for MarginTickerPayloadMsgLiquidationMarkPrice.
+func (v MarginTickerPayloadMsgLiquidationMarkPrice) Validate() error {
 
 	return nil
 }
@@ -3018,6 +3072,43 @@ func (v *MarginExchangeStatusPayloadMsg) UnmarshalJSON(data []byte) error {
 
 // Validate checks the constraints the schema declares for MarginExchangeStatusPayloadMsg.
 func (v MarginExchangeStatusPayloadMsg) Validate() error {
+
+	return nil
+}
+
+type TickerPrice struct {
+	// USD price as a fixed-point decimal string (4 decimals)
+	Price string `json:"price"`
+	// Unix timestamp in milliseconds.
+	TsMs int64 `json:"ts_ms"`
+}
+
+// UnmarshalJSON decodes TickerPrice strictly. Required properties must be
+// present and the decoded value must pass Validate.
+func (v *TickerPrice) UnmarshalJSON(data []byte) error {
+	members, err := asyncapirt.DecodeObject(data, "TickerPrice")
+	if err != nil {
+		return err
+	}
+
+	if err := asyncapirt.RequireKeys("TickerPrice", members, "price", "ts_ms"); err != nil {
+		return err
+	}
+
+	type plain TickerPrice
+
+	var decoded plain
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return asyncapirt.DecodeError("TickerPrice", err)
+	}
+
+	*v = TickerPrice(decoded)
+
+	return v.Validate()
+}
+
+// Validate checks the constraints the schema declares for TickerPrice.
+func (v TickerPrice) Validate() error {
 
 	return nil
 }
