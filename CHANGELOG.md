@@ -2,6 +2,17 @@
 
 All notable changes per release. Versions follow [semver](https://semver.org).
 
+## v0.15.0, 2026-12-02
+
+- The REST client adds the DLP programs endpoint: `GetDlpPrograms` on `Client`, with `GetDlpProgramsWithResponse` on `ClientWithResponses`. `NewGetDlpProgramsRequest` and `ParseGetDlpProgramsResponse2` build and parse the call.
+- New REST types: `GetDlpProgramsResponse`, `GetDlpProgramsResponse2`, `DlpBiddingProgram` and `DlpIncentivizedProgram`.
+- `Settlement` adds `ValueDollars`, a fixed point dollar string. `Settlement.Value` is now marked deprecated, use `ValueDollars` instead.
+- `ws` adds a cover market lifecycle channel: `CoverMarketLifecycleAddressTemplate`, `MessageCoverMarketLifecycle`, `CoverMarketLifecyclePayload`, `CoverMarketLifecyclePayloadMsg`, the enum `CoverMarketLifecyclePayloadMsgEventType` (`Created`, `Activated`, `Deactivated`, `CloseDateUpdated`, `Determined`, `Settled`) and `SubscribeCommandPayloadParamsChannelsItemCoverMarketLifecycle`.
+- `ws` adds a milestone update message: `MessageMilestoneUpdated`, `MilestoneUpdatedPayload` and `MilestoneUpdatedPayloadMsg`.
+- Breaking: `ClientInterface` gains `GetDlpPrograms` and `ClientWithResponsesInterface` gains `GetDlpProgramsWithResponse`. Code that implements either interface, for example a mock, must add them. `Client` and `ClientWithResponses` already have them.
+- Breaking: `ws.Handler` gains `HandleCoverMarketLifecycle` and `HandleMilestoneUpdated`. Types that implement `Handler` without embedding `UnimplementedHandler` must add them. `UnimplementedHandler` has no-op versions.
+- Doc comments: the concert cancellation endpoints now say "cover market" instead of "on-request market". The `perpsws` exchange status docs say there is no snapshot and point to the exchange status endpoint.
+
 ## v0.14.0, 2026-12-01
 
 - Breaking: in `perpsws`, `MarginTickerPayloadMsg.SettlementMarkPrice` and `MarginTickerPayloadMsg.LiquidationMarkPrice` change type from `*TickerPrice` to the new `*MarginTickerPayloadMsgSettlementMarkPrice` and `*MarginTickerPayloadMsgLiquidationMarkPrice`. Code that assigns these fields to a `*TickerPrice` must change. The new types have the same `Price` and `TsMs` fields.

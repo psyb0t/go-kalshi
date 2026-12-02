@@ -153,11 +153,11 @@ const MarketPositionsAddressTemplate = "market_positions"
 
 // MarketLifecycleV2AddressTemplate is the address of the MarketLifecycleV2 channel.
 //
-// Market state changes and event creation notifications.
+// Market state changes, event creation notifications, and milestone metadata updates.
 //
 // **Requirements:**
 // - No additional channel-level authentication beyond the authenticated WebSocket connection
-// - Receives all market and event lifecycle notifications (`market_ticker` filters are not supported)
+// - Receives lifecycle notifications for all markets and events except multivariate ones (tickers starting with `KXMVE`, sent on `multivariate_market_lifecycle`) and cover markets (tickers starting with `KXRFQ`, sent on `cover_market_lifecycle`); `market_ticker` filters are not supported
 // - Event creation notifications
 //
 // **Use case:** Tracking market lifecycle including creation, de(activation), close date changes, determination, settlement, price level structure changes, and metadata updates
@@ -175,6 +175,19 @@ const MarketLifecycleV2AddressTemplate = "market_lifecycle_v2"
 //
 // **Use case:** Tracking multivariate market lifecycle including creation, de(activation), close date changes, determination, settlement
 const MultivariateMarketLifecycleAddressTemplate = "multivariate_market_lifecycle"
+
+// CoverMarketLifecycleAddressTemplate is the address of the CoverMarketLifecycle channel.
+//
+// Cover market state changes and event creation notifications. Cover markets, such as the weather and concert cover markets, are created when a user requests them, and their tickers start with `KXRFQ`. `market_lifecycle_v2` leaves them out. A `created` message carries the market's schedule, exchange index and price level structure but no `additional_metadata`; read the market's title, rules and strike from `GET /markets/{ticker}`.
+//
+// **Requirements:**
+// - No additional channel-level authentication beyond the authenticated WebSocket connection
+// - Receives all cover market lifecycle notifications (`market_ticker` filters are not supported)
+// - Only emits lifecycle updates for markets and events whose tickers start with `KXRFQ`
+// - Event creation notifications
+//
+// **Use case:** Tracking cover market lifecycle including creation, de(activation), close date changes, determination, settlement
+const CoverMarketLifecycleAddressTemplate = "cover_market_lifecycle"
 
 // CommunicationsAddressTemplate is the address of the Communications channel.
 //
@@ -779,6 +792,7 @@ const (
 	SubscribeCommandPayloadParamsChannelsItemMarketPositions             SubscribeCommandPayloadParamsChannelsItem = "market_positions"
 	SubscribeCommandPayloadParamsChannelsItemMarketLifecycleV2           SubscribeCommandPayloadParamsChannelsItem = "market_lifecycle_v2"
 	SubscribeCommandPayloadParamsChannelsItemMultivariateMarketLifecycle SubscribeCommandPayloadParamsChannelsItem = "multivariate_market_lifecycle"
+	SubscribeCommandPayloadParamsChannelsItemCoverMarketLifecycle        SubscribeCommandPayloadParamsChannelsItem = "cover_market_lifecycle"
 	SubscribeCommandPayloadParamsChannelsItemCommunications              SubscribeCommandPayloadParamsChannelsItem = "communications"
 	SubscribeCommandPayloadParamsChannelsItemOrderGroupUpdates           SubscribeCommandPayloadParamsChannelsItem = "order_group_updates"
 	SubscribeCommandPayloadParamsChannelsItemUserOrders                  SubscribeCommandPayloadParamsChannelsItem = "user_orders"
@@ -791,7 +805,7 @@ const (
 // Validate reports whether v is one of the values the schema lists.
 func (v SubscribeCommandPayloadParamsChannelsItem) Validate() error {
 	switch v {
-	case SubscribeCommandPayloadParamsChannelsItemOrderbookDelta, SubscribeCommandPayloadParamsChannelsItemTicker, SubscribeCommandPayloadParamsChannelsItemTrade, SubscribeCommandPayloadParamsChannelsItemFill, SubscribeCommandPayloadParamsChannelsItemMarketPositions, SubscribeCommandPayloadParamsChannelsItemMarketLifecycleV2, SubscribeCommandPayloadParamsChannelsItemMultivariateMarketLifecycle, SubscribeCommandPayloadParamsChannelsItemCommunications, SubscribeCommandPayloadParamsChannelsItemOrderGroupUpdates, SubscribeCommandPayloadParamsChannelsItemUserOrders, SubscribeCommandPayloadParamsChannelsItemCfbenchmarksValue, SubscribeCommandPayloadParamsChannelsItemCfbenchmarksValue5hz, SubscribeCommandPayloadParamsChannelsItemPythValue, SubscribeCommandPayloadParamsChannelsItemEbattleScores:
+	case SubscribeCommandPayloadParamsChannelsItemOrderbookDelta, SubscribeCommandPayloadParamsChannelsItemTicker, SubscribeCommandPayloadParamsChannelsItemTrade, SubscribeCommandPayloadParamsChannelsItemFill, SubscribeCommandPayloadParamsChannelsItemMarketPositions, SubscribeCommandPayloadParamsChannelsItemMarketLifecycleV2, SubscribeCommandPayloadParamsChannelsItemMultivariateMarketLifecycle, SubscribeCommandPayloadParamsChannelsItemCoverMarketLifecycle, SubscribeCommandPayloadParamsChannelsItemCommunications, SubscribeCommandPayloadParamsChannelsItemOrderGroupUpdates, SubscribeCommandPayloadParamsChannelsItemUserOrders, SubscribeCommandPayloadParamsChannelsItemCfbenchmarksValue, SubscribeCommandPayloadParamsChannelsItemCfbenchmarksValue5hz, SubscribeCommandPayloadParamsChannelsItemPythValue, SubscribeCommandPayloadParamsChannelsItemEbattleScores:
 		return nil
 	}
 
@@ -4125,6 +4139,116 @@ func (v EventLifecyclePayloadMsgCollateralReturnType) Validate() error {
 	return asyncapirt.Invalid("EventLifecyclePayloadMsgCollateralReturnType", fmt.Sprintf("unknown value %v", v))
 }
 
+type MilestoneUpdatedPayload struct {
+	Type string `json:"type"`
+	// Server-generated subscription identifier (sid) used to identify the channel
+	Sid SubscriptionID `json:"sid"`
+	// Sequential number that should be checked if you want to guarantee you received all the messages. Used for snapshot/delta consistency
+	Seq SequenceNumber             `json:"seq"`
+	Msg MilestoneUpdatedPayloadMsg `json:"msg"`
+	// Unix timestamp in milliseconds when Kalshi queued this message at the network layer.
+	SendingTsMs *SendingTimestampMs `json:"sending_ts_ms,omitempty"`
+}
+
+// UnmarshalJSON decodes MilestoneUpdatedPayload strictly. Required properties must be
+// present and the decoded value must pass Validate.
+func (v *MilestoneUpdatedPayload) UnmarshalJSON(data []byte) error {
+	members, err := asyncapirt.DecodeObject(data, "MilestoneUpdatedPayload")
+	if err != nil {
+		return err
+	}
+
+	if err := asyncapirt.RequireKeys("MilestoneUpdatedPayload", members, "type", "sid", "seq", "msg"); err != nil {
+		return err
+	}
+
+	type plain MilestoneUpdatedPayload
+
+	var decoded plain
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return asyncapirt.DecodeError("MilestoneUpdatedPayload", err)
+	}
+
+	*v = MilestoneUpdatedPayload(decoded)
+
+	if _, ok := members["type"]; ok {
+		if err := asyncapirt.CheckConst("MilestoneUpdatedPayload.type", v.Type, "milestone_updated"); err != nil {
+			return err
+		}
+	}
+
+	return v.Validate()
+}
+
+// MarshalJSON encodes MilestoneUpdatedPayload with its const properties filled in.
+func (v MilestoneUpdatedPayload) MarshalJSON() ([]byte, error) {
+	type plain MilestoneUpdatedPayload
+
+	encoded := plain(v)
+	encoded.Type = "milestone_updated"
+
+	data, err := json.Marshal(encoded)
+	if err != nil {
+		return nil, ctxerrors.Wrapf(commerr.ErrInvalidValue, "MilestoneUpdatedPayload: %v", err)
+	}
+
+	return data, nil
+}
+
+// Validate checks the constraints the schema declares for MilestoneUpdatedPayload.
+func (v MilestoneUpdatedPayload) Validate() error {
+	if err := asyncapirt.CheckMinimum("sid", float64(v.Sid), 1); err != nil {
+		return err
+	}
+	if err := asyncapirt.CheckMinimum("seq", float64(v.Seq), 1); err != nil {
+		return err
+	}
+	if err := v.Msg.Validate(); err != nil {
+		return ctxerrors.Wrap(err, "msg")
+	}
+
+	return nil
+}
+
+type MilestoneUpdatedPayloadMsg struct {
+	// ID used by Get Milestone
+	MilestoneID string `json:"milestone_id"`
+	// The milestone's last_updated_ts at this update, in Unix microseconds
+	LastUpdatedTsUs int64 `json:"last_updated_ts_us"`
+	// The complete public Milestone object from GET /milestones/{milestone_id} at this revision.
+	Milestone map[string]any `json:"milestone"`
+}
+
+// UnmarshalJSON decodes MilestoneUpdatedPayloadMsg strictly. Required properties must be
+// present and the decoded value must pass Validate.
+func (v *MilestoneUpdatedPayloadMsg) UnmarshalJSON(data []byte) error {
+	members, err := asyncapirt.DecodeObject(data, "MilestoneUpdatedPayloadMsg")
+	if err != nil {
+		return err
+	}
+
+	if err := asyncapirt.RequireKeys("MilestoneUpdatedPayloadMsg", members, "milestone_id", "last_updated_ts_us", "milestone"); err != nil {
+		return err
+	}
+
+	type plain MilestoneUpdatedPayloadMsg
+
+	var decoded plain
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return asyncapirt.DecodeError("MilestoneUpdatedPayloadMsg", err)
+	}
+
+	*v = MilestoneUpdatedPayloadMsg(decoded)
+
+	return v.Validate()
+}
+
+// Validate checks the constraints the schema declares for MilestoneUpdatedPayloadMsg.
+func (v MilestoneUpdatedPayloadMsg) Validate() error {
+
+	return nil
+}
+
 type EventFeeUpdatePayload struct {
 	Type string `json:"type"`
 	// Server-generated subscription identifier (sid) used to identify the channel
@@ -4437,6 +4561,177 @@ func (v MultivariateMarketLifecyclePayloadMsgEventType) Validate() error {
 	}
 
 	return asyncapirt.Invalid("MultivariateMarketLifecyclePayloadMsgEventType", fmt.Sprintf("unknown value %v", v))
+}
+
+type CoverMarketLifecyclePayload struct {
+	Type string `json:"type"`
+	// Server-generated subscription identifier (sid) used to identify the channel
+	Sid SubscriptionID `json:"sid"`
+	// Sequential number that should be checked if you want to guarantee you received all the messages. Used for snapshot/delta consistency
+	Seq SequenceNumber                 `json:"seq"`
+	Msg CoverMarketLifecyclePayloadMsg `json:"msg"`
+	// Unix timestamp in milliseconds when Kalshi queued this message at the network layer.
+	SendingTsMs *SendingTimestampMs `json:"sending_ts_ms,omitempty"`
+}
+
+// UnmarshalJSON decodes CoverMarketLifecyclePayload strictly. Required properties must be
+// present and the decoded value must pass Validate.
+func (v *CoverMarketLifecyclePayload) UnmarshalJSON(data []byte) error {
+	members, err := asyncapirt.DecodeObject(data, "CoverMarketLifecyclePayload")
+	if err != nil {
+		return err
+	}
+
+	if err := asyncapirt.RequireKeys("CoverMarketLifecyclePayload", members, "type", "sid", "seq", "msg"); err != nil {
+		return err
+	}
+
+	type plain CoverMarketLifecyclePayload
+
+	var decoded plain
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return asyncapirt.DecodeError("CoverMarketLifecyclePayload", err)
+	}
+
+	*v = CoverMarketLifecyclePayload(decoded)
+
+	if _, ok := members["type"]; ok {
+		if err := asyncapirt.CheckConst("CoverMarketLifecyclePayload.type", v.Type, "cover_market_lifecycle"); err != nil {
+			return err
+		}
+	}
+
+	return v.Validate()
+}
+
+// MarshalJSON encodes CoverMarketLifecyclePayload with its const properties filled in.
+func (v CoverMarketLifecyclePayload) MarshalJSON() ([]byte, error) {
+	type plain CoverMarketLifecyclePayload
+
+	encoded := plain(v)
+	encoded.Type = "cover_market_lifecycle"
+
+	data, err := json.Marshal(encoded)
+	if err != nil {
+		return nil, ctxerrors.Wrapf(commerr.ErrInvalidValue, "CoverMarketLifecyclePayload: %v", err)
+	}
+
+	return data, nil
+}
+
+// Validate checks the constraints the schema declares for CoverMarketLifecyclePayload.
+func (v CoverMarketLifecyclePayload) Validate() error {
+	if err := asyncapirt.CheckMinimum("sid", float64(v.Sid), 1); err != nil {
+		return err
+	}
+	if err := asyncapirt.CheckMinimum("seq", float64(v.Seq), 1); err != nil {
+		return err
+	}
+	if err := v.Msg.Validate(); err != nil {
+		return ctxerrors.Wrap(err, "msg")
+	}
+
+	return nil
+}
+
+type CoverMarketLifecyclePayloadMsg struct {
+	// Unique market identifier
+	//
+	// Examples: "FED-23DEC-T3.00", "HIGHNY-22DEC23-B53.5"
+	MarketTicker MarketTicker `json:"market_ticker"`
+	// Optional - This key will ONLY exist when the market is created. Identifier for the exchange shard the market lives on
+	ExchangeIndex *int64 `json:"exchange_index,omitempty"`
+	// Optional - This key will ONLY exist when the market is created. Unix timestamp for when the market opened (in seconds)
+	OpenTs *int64 `json:"open_ts,omitempty"`
+	// Optional - This key will ONLY exist when the market is created OR when the close date is updated. Unix timestamp for when the market is scheduled to close (in seconds). Will be updated in case of early determination markets
+	CloseTs *int64 `json:"close_ts,omitempty"`
+	// Optional - This key will ONLY exist when the market is determined. Unix timestamp for when the market is determined (in seconds)
+	DeterminationTs *int64 `json:"determination_ts,omitempty"`
+	// Optional - This key will ONLY exist when the market is settled. Unix timestamp for when the market is settled (in seconds)
+	SettledTs *int64 `json:"settled_ts,omitempty"`
+	// Optional - This key will ONLY exist when the market is determined. Result of the market
+	Result *string `json:"result,omitempty"`
+	// Optional - This key will ONLY exist when the market is determined. Settlement value of the market in fixed-point dollars (e.g. "0.5000")
+	SettlementValue *string `json:"settlement_value,omitempty"`
+	// Optional - This key will ONLY exist when the market is paused/unpaused. Boolean flag to indicate if trading is paused on an open market. This should only be interpreted for an open market
+	IsDeactivated *bool `json:"is_deactivated,omitempty"`
+	// Field to annotate which of the event type this event is for:
+	// - `created` - Market created
+	// - `activated` - Market activated
+	// - `deactivated` - Market deactivated
+	// - `close_date_updated` - Market close date updated
+	// - `determined` - Market determined
+	// - `settled` - Market settled
+	EventType CoverMarketLifecyclePayloadMsgEventType `json:"event_type"`
+	// The market price structure. An empty string represents an unknown structure.
+	PriceLevelStructure *LifecyclePriceLevelStructure `json:"price_level_structure,omitempty"`
+}
+
+// UnmarshalJSON decodes CoverMarketLifecyclePayloadMsg strictly. Required properties must be
+// present and the decoded value must pass Validate.
+func (v *CoverMarketLifecyclePayloadMsg) UnmarshalJSON(data []byte) error {
+	members, err := asyncapirt.DecodeObject(data, "CoverMarketLifecyclePayloadMsg")
+	if err != nil {
+		return err
+	}
+
+	if err := asyncapirt.RequireKeys("CoverMarketLifecyclePayloadMsg", members, "market_ticker", "event_type"); err != nil {
+		return err
+	}
+
+	type plain CoverMarketLifecyclePayloadMsg
+
+	var decoded plain
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return asyncapirt.DecodeError("CoverMarketLifecyclePayloadMsg", err)
+	}
+
+	*v = CoverMarketLifecyclePayloadMsg(decoded)
+
+	return v.Validate()
+}
+
+// Validate checks the constraints the schema declares for CoverMarketLifecyclePayloadMsg.
+func (v CoverMarketLifecyclePayloadMsg) Validate() error {
+	if err := v.EventType.Validate(); err != nil {
+		return ctxerrors.Wrap(err, "event_type")
+	}
+	if v.PriceLevelStructure != nil {
+		if err := (*v.PriceLevelStructure).Validate(); err != nil {
+			return ctxerrors.Wrap(err, "price_level_structure")
+		}
+	}
+
+	return nil
+}
+
+// Field to annotate which of the event type this event is for:
+// - `created` - Market created
+// - `activated` - Market activated
+// - `deactivated` - Market deactivated
+// - `close_date_updated` - Market close date updated
+// - `determined` - Market determined
+// - `settled` - Market settled
+type CoverMarketLifecyclePayloadMsgEventType string
+
+// Values of CoverMarketLifecyclePayloadMsgEventType.
+const (
+	CoverMarketLifecyclePayloadMsgEventTypeCreated          CoverMarketLifecyclePayloadMsgEventType = "created"
+	CoverMarketLifecyclePayloadMsgEventTypeDeactivated      CoverMarketLifecyclePayloadMsgEventType = "deactivated"
+	CoverMarketLifecyclePayloadMsgEventTypeActivated        CoverMarketLifecyclePayloadMsgEventType = "activated"
+	CoverMarketLifecyclePayloadMsgEventTypeCloseDateUpdated CoverMarketLifecyclePayloadMsgEventType = "close_date_updated"
+	CoverMarketLifecyclePayloadMsgEventTypeDetermined       CoverMarketLifecyclePayloadMsgEventType = "determined"
+	CoverMarketLifecyclePayloadMsgEventTypeSettled          CoverMarketLifecyclePayloadMsgEventType = "settled"
+)
+
+// Validate reports whether v is one of the values the schema lists.
+func (v CoverMarketLifecyclePayloadMsgEventType) Validate() error {
+	switch v {
+	case CoverMarketLifecyclePayloadMsgEventTypeCreated, CoverMarketLifecyclePayloadMsgEventTypeDeactivated, CoverMarketLifecyclePayloadMsgEventTypeActivated, CoverMarketLifecyclePayloadMsgEventTypeCloseDateUpdated, CoverMarketLifecyclePayloadMsgEventTypeDetermined, CoverMarketLifecyclePayloadMsgEventTypeSettled:
+		return nil
+	}
+
+	return asyncapirt.Invalid("CoverMarketLifecyclePayloadMsgEventType", fmt.Sprintf("unknown value %v", v))
 }
 
 type RfqCreatedPayload struct {
@@ -7814,6 +8109,10 @@ const (
 	// Payload: EventLifecyclePayload.
 	// Content type: application/json.
 	MessageEventLifecycle = "event_lifecycle"
+	// A public field on an existing milestone changed
+	// Payload: MilestoneUpdatedPayload.
+	// Content type: application/json.
+	MessageMilestoneUpdated = "milestone_updated"
 	// Emitted when an event-level fee override is set or cleared
 	// Payload: EventFeeUpdatePayload.
 	// Content type: application/json.
@@ -7822,6 +8121,10 @@ const (
 	// Payload: MultivariateMarketLifecyclePayload.
 	// Content type: application/json.
 	MessageMultivariateMarketLifecycle = "multivariate_market_lifecycle"
+	// Cover market lifecycle events (created, activated, deactivated, close_date_updated, determined, settled)
+	// Payload: CoverMarketLifecyclePayload.
+	// Content type: application/json.
+	MessageCoverMarketLifecycle = "cover_market_lifecycle"
 	// Notification when an RFQ is created
 	// Payload: RfqCreatedPayload.
 	// Content type: application/json.
@@ -8213,6 +8516,20 @@ var receivedMessages = []asyncapirt.Candidate{
 		},
 	},
 	{
+		Name: MessageMilestoneUpdated,
+		Matchers: []asyncapirt.Matcher{
+			{Pointer: "/type", Value: "\"milestone_updated\""},
+		},
+		Decode: func(data []byte) (any, error) {
+			var payload MilestoneUpdatedPayload
+			if err := asyncapirt.UnmarshalStrict(data, &payload); err != nil {
+				return nil, err
+			}
+
+			return payload, nil
+		},
+	},
+	{
 		Name: MessageEventFeeUpdate,
 		Matchers: []asyncapirt.Matcher{
 			{Pointer: "/type", Value: "\"event_fee_update\""},
@@ -8233,6 +8550,20 @@ var receivedMessages = []asyncapirt.Candidate{
 		},
 		Decode: func(data []byte) (any, error) {
 			var payload MultivariateMarketLifecyclePayload
+			if err := asyncapirt.UnmarshalStrict(data, &payload); err != nil {
+				return nil, err
+			}
+
+			return payload, nil
+		},
+	},
+	{
+		Name: MessageCoverMarketLifecycle,
+		Matchers: []asyncapirt.Matcher{
+			{Pointer: "/type", Value: "\"cover_market_lifecycle\""},
+		},
+		Decode: func(data []byte) (any, error) {
+			var payload CoverMarketLifecyclePayload
 			if err := asyncapirt.UnmarshalStrict(data, &payload); err != nil {
 				return nil, err
 			}
@@ -8621,6 +8952,10 @@ type Handler interface {
 	// Payload: EventLifecyclePayload.
 	// Content type: application/json.
 	HandleEventLifecycle(ctx context.Context, payload EventLifecyclePayload) error
+	// A public field on an existing milestone changed
+	// Payload: MilestoneUpdatedPayload.
+	// Content type: application/json.
+	HandleMilestoneUpdated(ctx context.Context, payload MilestoneUpdatedPayload) error
 	// Emitted when an event-level fee override is set or cleared
 	// Payload: EventFeeUpdatePayload.
 	// Content type: application/json.
@@ -8629,6 +8964,10 @@ type Handler interface {
 	// Payload: MultivariateMarketLifecyclePayload.
 	// Content type: application/json.
 	HandleMultivariateMarketLifecycle(ctx context.Context, payload MultivariateMarketLifecyclePayload) error
+	// Cover market lifecycle events (created, activated, deactivated, close_date_updated, determined, settled)
+	// Payload: CoverMarketLifecyclePayload.
+	// Content type: application/json.
+	HandleCoverMarketLifecycle(ctx context.Context, payload CoverMarketLifecyclePayload) error
 	// Notification when an RFQ is created
 	// Payload: RfqCreatedPayload.
 	// Content type: application/json.
@@ -8823,6 +9162,11 @@ func (UnimplementedHandler) HandleEventLifecycle(context.Context, EventLifecycle
 	return nil
 }
 
+// HandleMilestoneUpdated ignores the message.
+func (UnimplementedHandler) HandleMilestoneUpdated(context.Context, MilestoneUpdatedPayload) error {
+	return nil
+}
+
 // HandleEventFeeUpdate ignores the message.
 func (UnimplementedHandler) HandleEventFeeUpdate(context.Context, EventFeeUpdatePayload) error {
 	return nil
@@ -8830,6 +9174,11 @@ func (UnimplementedHandler) HandleEventFeeUpdate(context.Context, EventFeeUpdate
 
 // HandleMultivariateMarketLifecycle ignores the message.
 func (UnimplementedHandler) HandleMultivariateMarketLifecycle(context.Context, MultivariateMarketLifecyclePayload) error {
+	return nil
+}
+
+// HandleCoverMarketLifecycle ignores the message.
+func (UnimplementedHandler) HandleCoverMarketLifecycle(context.Context, CoverMarketLifecyclePayload) error {
 	return nil
 }
 
@@ -9179,6 +9528,17 @@ func Dispatch(ctx context.Context, handler Handler, message ReceivedMessage) err
 		}
 
 		return nil
+	case MessageMilestoneUpdated:
+		payload, ok := message.Payload.(MilestoneUpdatedPayload)
+		if !ok {
+			return ctxerrors.Wrapf(commerr.ErrInvalidValue, "%s payload is %T", message.Name, message.Payload)
+		}
+
+		if err := handler.HandleMilestoneUpdated(ctx, payload); err != nil {
+			return ctxerrors.Wrapf(err, "handle %s", message.Name)
+		}
+
+		return nil
 	case MessageEventFeeUpdate:
 		payload, ok := message.Payload.(EventFeeUpdatePayload)
 		if !ok {
@@ -9197,6 +9557,17 @@ func Dispatch(ctx context.Context, handler Handler, message ReceivedMessage) err
 		}
 
 		if err := handler.HandleMultivariateMarketLifecycle(ctx, payload); err != nil {
+			return ctxerrors.Wrapf(err, "handle %s", message.Name)
+		}
+
+		return nil
+	case MessageCoverMarketLifecycle:
+		payload, ok := message.Payload.(CoverMarketLifecyclePayload)
+		if !ok {
+			return ctxerrors.Wrapf(commerr.ErrInvalidValue, "%s payload is %T", message.Name, message.Payload)
+		}
+
+		if err := handler.HandleCoverMarketLifecycle(ctx, payload); err != nil {
 			return ctxerrors.Wrapf(err, "handle %s", message.Name)
 		}
 

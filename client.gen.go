@@ -2959,6 +2959,53 @@ type DepositStatus string
 // DepositType Payment method used for the deposit.
 type DepositType string
 
+// DlpBiddingProgram defines model for DlpBiddingProgram.
+type DlpBiddingProgram struct {
+	// Category The program's category, as the DLP program's caps table names it.
+	Category string `json:"category"`
+
+	// ClosesTs When bidding closes.
+	ClosesTs time.Time `json:"closes_ts"`
+
+	// Id The program's id.
+	Id string `json:"id"`
+
+	// PeriodEnd When the incentive period ends.
+	PeriodEnd time.Time `json:"period_end"`
+
+	// PeriodStart When the incentive period starts.
+	PeriodStart time.Time `json:"period_start"`
+
+	// SeriesTickers The series the program covers.
+	SeriesTickers []string `json:"series_tickers"`
+
+	// TargetDlps How many DLPs the program seeks.
+	TargetDlps int32  `json:"target_dlps"`
+	Title      string `json:"title"`
+}
+
+// DlpIncentivizedProgram defines model for DlpIncentivizedProgram.
+type DlpIncentivizedProgram struct {
+	// Category The program's category, as the DLP program's caps table names it.
+	Category string `json:"category"`
+
+	// Id The program's id.
+	Id string `json:"id"`
+
+	// PeriodEnd When the incentive period ends.
+	PeriodEnd time.Time `json:"period_end"`
+
+	// PeriodStart When the incentive period starts.
+	PeriodStart time.Time `json:"period_start"`
+
+	// SelectedDlps How many DLPs were selected.
+	SelectedDlps int32 `json:"selected_dlps"`
+
+	// SeriesTickers The series the program covers.
+	SeriesTickers []string `json:"series_tickers"`
+	Title         string   `json:"title"`
+}
+
 // EmptyResponse An empty response body
 type EmptyResponse = map[string]interface{}
 
@@ -3660,6 +3707,15 @@ type GetCreditHistoryResponse struct {
 type GetDepositsResponse struct {
 	Cursor   *string   `json:"cursor,omitempty"`
 	Deposits []Deposit `json:"deposits"`
+}
+
+// GetDlpProgramsResponse defines model for GetDlpProgramsResponse.
+type GetDlpProgramsResponse struct {
+	// BiddingPeriods Programs whose round is taking bids now.
+	BiddingPeriods []DlpBiddingProgram `json:"bidding_periods"`
+
+	// IncentivizedSeries Programs whose DLPs are selected and whose incentive period has not ended.
+	IncentivizedSeries []DlpIncentivizedProgram `json:"incentivized_series"`
 }
 
 // GetEventCandlesticksResponse defines model for GetEventCandlesticksResponse.
@@ -5662,8 +5718,14 @@ type Settlement struct {
 	// Ticker The ticker symbol of the market that was settled.
 	Ticker string `json:"ticker"`
 
-	// Value Payout of a single yes contract in cents.
+	// Value DEPRECATED: Payout of a single yes contract in cents, rounded down to a whole cent. Use `value_dollars` instead.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	Value *int `json:"value,omitempty"`
+
+	// ValueDollars Fixed-point US dollar string. Most request fields accept 2-4 decimal places (e.g., "0.56", "0.5600"); responses emit up to 6. Valid quote intervals for a given market are constrained by that market's price level structure.
+	//
+	// Example: 0.5600
+	ValueDollars *FixedPointDollars `json:"value_dollars,omitempty"`
 
 	// YesCountFp Fixed-point contract count string (2 decimals, e.g., "10.00"; referred to as "fp" in field names). Requests accept 0-2 decimal places (e.g., "10", "10.0", "10.00"); responses always emit 2 decimals. Fractional contract values (e.g., "2.50") are supported; the minimum granularity is 0.01 contracts.
 	//
@@ -7938,7 +8000,7 @@ type ClientInterface interface {
 
 	// CreateConcertCancellationMarketWithBody Create Concert Cancellation Market
 	//
-	// Returns the on-request market on whether a concert is called off,
+	// Returns the cover market on whether a concert is called off,
 	// creating it if it doesn't exist yet. A market is defined by the show
 	// (`jambase_event_id`), the date it is scheduled for and the `cover`:
 	// `postponed`, `cancelled` or `either`. The same request always returns
@@ -7990,7 +8052,7 @@ type ClientInterface interface {
 
 	// CreateConcertCancellationMarket Create Concert Cancellation Market
 	//
-	// Returns the on-request market on whether a concert is called off,
+	// Returns the cover market on whether a concert is called off,
 	// creating it if it doesn't exist yet. A market is defined by the show
 	// (`jambase_event_id`), the date it is scheduled for and the `cover`:
 	// `postponed`, `cancelled` or `either`. The same request always returns
@@ -8042,7 +8104,7 @@ type ClientInterface interface {
 
 	// GetConcertCancellationAvailability Get Concert Cancellation Market Availability
 	//
-	// Returns which on-request concert markets are offered: whether they
+	// Returns which concert cover markets are offered: whether they
 	// are listed, the covers offered, how far ahead a show may be
 	// scheduled, and the metros whose concerts
 	// `GET /concert_cancellation_markets/concerts` lists. A cover missing
@@ -8088,6 +8150,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /concert_cancellation_markets/concerts/search (the `SearchConcerts` operationId).
 	SearchConcerts(ctx context.Context, params *SearchConcertsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetDlpPrograms Get DLP Programs
+	//
+	//  The public listing of the Designated Liquidity Provider (DLP) program, the one behind the DLP Rewards page: the programs taking bids, with their incentive period, the number of DLPs sought and when bidding closes; and the programs whose DLPs are selected and whose incentive period has not ended, with how many were selected. It carries no rates, makers or quoting requirements. It lists every program, in every category: the DLP Rewards page also leaves out the categories a visitor's website restriction blocks, and this endpoint does not, as `GET /incentive_programs` does not.
+	//
+	// Corresponds with GET /dlp_programs (the `GetDlpPrograms` operationId).
+	GetDlpPrograms(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetEvents Get Events
 	//
@@ -8397,7 +8466,7 @@ type ClientInterface interface {
 
 	// CreateFlightDisruptionMarketWithBody Create Flight Disruption Market
 	//
-	// Returns the on-request market on whether a flight is canceled or
+	// Returns the cover market on whether a flight is canceled or
 	// delayed, creating it if it doesn't exist yet. A market is defined by
 	// the flight (`carrier`, `flight_number`, `departure_airport`,
 	// `arrival_airport` and `scheduled_date`), the `cover` (`cancelled`,
@@ -8449,7 +8518,7 @@ type ClientInterface interface {
 
 	// CreateFlightDisruptionMarket Create Flight Disruption Market
 	//
-	// Returns the on-request market on whether a flight is canceled or
+	// Returns the cover market on whether a flight is canceled or
 	// delayed, creating it if it doesn't exist yet. A market is defined by
 	// the flight (`carrier`, `flight_number`, `departure_airport`,
 	// `arrival_airport` and `scheduled_date`), the `cover` (`cancelled`,
@@ -8501,7 +8570,7 @@ type ClientInterface interface {
 
 	// GetFlightDisruptionAvailability Get Flight Disruption Market Availability
 	//
-	// Returns which on-request flight markets can be created: whether
+	// Returns which flight cover markets can be created: whether
 	// creation is on, the covers and delay bases offered, the delay
 	// thresholds a market may use, how soon and how far ahead a flight may
 	// be scheduled, and the countries it may depart from. A cover missing
@@ -9358,7 +9427,7 @@ type ClientInterface interface {
 
 	// CreateWeatherPointMarketWithBody Create Weather Point Market
 	//
-	// Returns the on-request weather market for a location, time window and
+	// Returns the weather cover market for a location, time window and
 	// threshold, creating it if it doesn't exist yet. The same request always
 	// returns the same market, so call this before sending an RFQ for a
 	// market you haven't seen. `created` tells you whether the market is new.
@@ -9425,7 +9494,7 @@ type ClientInterface interface {
 
 	// CreateWeatherPointMarket Create Weather Point Market
 	//
-	// Returns the on-request weather market for a location, time window and
+	// Returns the weather cover market for a location, time window and
 	// threshold, creating it if it doesn't exist yet. The same request always
 	// returns the same market, so call this before sending an RFQ for a
 	// market you haven't seen. `created` tells you whether the market is new.
@@ -9492,7 +9561,7 @@ type ClientInterface interface {
 
 	// GetWeatherPointAvailability Get Weather Point Market Availability
 	//
-	// Returns which on-request weather markets can be created: whether
+	// Returns which weather cover markets can be created: whether
 	// creation is on, the NOAA MRMS domains a location may lie in, and the
 	// domains each offered variable may use. A variable missing from
 	// `variables` can't be created. `max_window_days` and
@@ -10454,7 +10523,7 @@ func (c *Client) ConfirmRFQQuote(ctx context.Context, rfqId RfqIdPath, quoteId Q
 
 // CreateConcertCancellationMarketWithBody Create Concert Cancellation Market
 //
-// Returns the on-request market on whether a concert is called off,
+// Returns the cover market on whether a concert is called off,
 // creating it if it doesn't exist yet. A market is defined by the show
 // (`jambase_event_id`), the date it is scheduled for and the `cover`:
 // `postponed`, `cancelled` or `either`. The same request always returns
@@ -10516,7 +10585,7 @@ func (c *Client) CreateConcertCancellationMarketWithBody(ctx context.Context, co
 
 // CreateConcertCancellationMarket Create Concert Cancellation Market
 //
-// Returns the on-request market on whether a concert is called off,
+// Returns the cover market on whether a concert is called off,
 // creating it if it doesn't exist yet. A market is defined by the show
 // (`jambase_event_id`), the date it is scheduled for and the `cover`:
 // `postponed`, `cancelled` or `either`. The same request always returns
@@ -10578,7 +10647,7 @@ func (c *Client) CreateConcertCancellationMarket(ctx context.Context, body Creat
 
 // GetConcertCancellationAvailability Get Concert Cancellation Market Availability
 //
-// Returns which on-request concert markets are offered: whether they
+// Returns which concert cover markets are offered: whether they
 // are listed, the covers offered, how far ahead a show may be
 // scheduled, and the metros whose concerts
 // `GET /concert_cancellation_markets/concerts` lists. A cover missing
@@ -10645,6 +10714,23 @@ func (c *Client) GetConcerts(ctx context.Context, params *GetConcertsParams, req
 // Corresponds with GET /concert_cancellation_markets/concerts/search (the `SearchConcerts` operationId).
 func (c *Client) SearchConcerts(ctx context.Context, params *SearchConcertsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSearchConcertsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetDlpPrograms Get DLP Programs
+//
+//	The public listing of the Designated Liquidity Provider (DLP) program, the one behind the DLP Rewards page: the programs taking bids, with their incentive period, the number of DLPs sought and when bidding closes; and the programs whose DLPs are selected and whose incentive period has not ended, with how many were selected. It carries no rates, makers or quoting requirements. It lists every program, in every category: the DLP Rewards page also leaves out the categories a visitor's website restriction blocks, and this endpoint does not, as `GET /incentive_programs` does not.
+//
+// Corresponds with GET /dlp_programs (the `GetDlpPrograms` operationId).
+func (c *Client) GetDlpPrograms(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDlpProgramsRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -11193,7 +11279,7 @@ func (c *Client) UpdateFCMEventContractDailyCap(ctx context.Context, body Update
 
 // CreateFlightDisruptionMarketWithBody Create Flight Disruption Market
 //
-// Returns the on-request market on whether a flight is canceled or
+// Returns the cover market on whether a flight is canceled or
 // delayed, creating it if it doesn't exist yet. A market is defined by
 // the flight (`carrier`, `flight_number`, `departure_airport`,
 // `arrival_airport` and `scheduled_date`), the `cover` (`cancelled`,
@@ -11255,7 +11341,7 @@ func (c *Client) CreateFlightDisruptionMarketWithBody(ctx context.Context, conte
 
 // CreateFlightDisruptionMarket Create Flight Disruption Market
 //
-// Returns the on-request market on whether a flight is canceled or
+// Returns the cover market on whether a flight is canceled or
 // delayed, creating it if it doesn't exist yet. A market is defined by
 // the flight (`carrier`, `flight_number`, `departure_airport`,
 // `arrival_airport` and `scheduled_date`), the `cover` (`cancelled`,
@@ -11317,7 +11403,7 @@ func (c *Client) CreateFlightDisruptionMarket(ctx context.Context, body CreateFl
 
 // GetFlightDisruptionAvailability Get Flight Disruption Market Availability
 //
-// Returns which on-request flight markets can be created: whether
+// Returns which flight cover markets can be created: whether
 // creation is on, the covers and delay bases offered, the delay
 // thresholds a market may use, how soon and how far ahead a flight may
 // be scheduled, and the countries it may depart from. A cover missing
@@ -13160,7 +13246,7 @@ func (c *Client) GetStructuredTarget(ctx context.Context, structuredTargetId str
 
 // CreateWeatherPointMarketWithBody Create Weather Point Market
 //
-// Returns the on-request weather market for a location, time window and
+// Returns the weather cover market for a location, time window and
 // threshold, creating it if it doesn't exist yet. The same request always
 // returns the same market, so call this before sending an RFQ for a
 // market you haven't seen. `created` tells you whether the market is new.
@@ -13237,7 +13323,7 @@ func (c *Client) CreateWeatherPointMarketWithBody(ctx context.Context, contentTy
 
 // CreateWeatherPointMarket Create Weather Point Market
 //
-// Returns the on-request weather market for a location, time window and
+// Returns the weather cover market for a location, time window and
 // threshold, creating it if it doesn't exist yet. The same request always
 // returns the same market, so call this before sending an RFQ for a
 // market you haven't seen. `created` tells you whether the market is new.
@@ -13314,7 +13400,7 @@ func (c *Client) CreateWeatherPointMarket(ctx context.Context, body CreateWeathe
 
 // GetWeatherPointAvailability Get Weather Point Market Availability
 //
-// Returns which on-request weather markets can be created: whether
+// Returns which weather cover markets can be created: whether
 // creation is on, the NOAA MRMS domains a location may lie in, and the
 // domains each offered variable may use. A variable missing from
 // `variables` can't be created. `max_window_days` and
@@ -15332,6 +15418,33 @@ func NewSearchConcertsRequest(server string, params *SearchConcertsParams) (*htt
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
 		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetDlpProgramsRequest constructs an http.Request for the GetDlpPrograms method
+func NewGetDlpProgramsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/dlp_programs")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -22549,7 +22662,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateConcertCancellationMarketWithBodyWithResponse Create Concert Cancellation Market
 	//
-	// Returns the on-request market on whether a concert is called off,
+	// Returns the cover market on whether a concert is called off,
 	// creating it if it doesn't exist yet. A market is defined by the show
 	// (`jambase_event_id`), the date it is scheduled for and the `cover`:
 	// `postponed`, `cancelled` or `either`. The same request always returns
@@ -22601,7 +22714,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateConcertCancellationMarketWithResponse Create Concert Cancellation Market
 	//
-	// Returns the on-request market on whether a concert is called off,
+	// Returns the cover market on whether a concert is called off,
 	// creating it if it doesn't exist yet. A market is defined by the show
 	// (`jambase_event_id`), the date it is scheduled for and the `cover`:
 	// `postponed`, `cancelled` or `either`. The same request always returns
@@ -22653,7 +22766,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetConcertCancellationAvailabilityWithResponse Get Concert Cancellation Market Availability
 	//
-	// Returns which on-request concert markets are offered: whether they
+	// Returns which concert cover markets are offered: whether they
 	// are listed, the covers offered, how far ahead a show may be
 	// scheduled, and the metros whose concerts
 	// `GET /concert_cancellation_markets/concerts` lists. A cover missing
@@ -22705,6 +22818,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /concert_cancellation_markets/concerts/search (the `SearchConcerts` operationId).
 	SearchConcertsWithResponse(ctx context.Context, params *SearchConcertsParams, reqEditors ...RequestEditorFn) (*SearchConcertsResponse2, error)
+
+	// GetDlpProgramsWithResponse Get DLP Programs
+	//
+	//  The public listing of the Designated Liquidity Provider (DLP) program, the one behind the DLP Rewards page: the programs taking bids, with their incentive period, the number of DLPs sought and when bidding closes; and the programs whose DLPs are selected and whose incentive period has not ended, with how many were selected. It carries no rates, makers or quoting requirements. It lists every program, in every category: the DLP Rewards page also leaves out the categories a visitor's website restriction blocks, and this endpoint does not, as `GET /incentive_programs` does not.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /dlp_programs (the `GetDlpPrograms` operationId).
+	GetDlpProgramsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDlpProgramsResponse2, error)
 
 	// GetEventsWithResponse Get Events
 	//
@@ -23044,7 +23166,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateFlightDisruptionMarketWithBodyWithResponse Create Flight Disruption Market
 	//
-	// Returns the on-request market on whether a flight is canceled or
+	// Returns the cover market on whether a flight is canceled or
 	// delayed, creating it if it doesn't exist yet. A market is defined by
 	// the flight (`carrier`, `flight_number`, `departure_airport`,
 	// `arrival_airport` and `scheduled_date`), the `cover` (`cancelled`,
@@ -23096,7 +23218,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateFlightDisruptionMarketWithResponse Create Flight Disruption Market
 	//
-	// Returns the on-request market on whether a flight is canceled or
+	// Returns the cover market on whether a flight is canceled or
 	// delayed, creating it if it doesn't exist yet. A market is defined by
 	// the flight (`carrier`, `flight_number`, `departure_airport`,
 	// `arrival_airport` and `scheduled_date`), the `cover` (`cancelled`,
@@ -23148,7 +23270,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetFlightDisruptionAvailabilityWithResponse Get Flight Disruption Market Availability
 	//
-	// Returns which on-request flight markets can be created: whether
+	// Returns which flight cover markets can be created: whether
 	// creation is on, the covers and delay bases offered, the delay
 	// thresholds a market may use, how soon and how far ahead a flight may
 	// be scheduled, and the countries it may depart from. A cover missing
@@ -24133,7 +24255,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateWeatherPointMarketWithBodyWithResponse Create Weather Point Market
 	//
-	// Returns the on-request weather market for a location, time window and
+	// Returns the weather cover market for a location, time window and
 	// threshold, creating it if it doesn't exist yet. The same request always
 	// returns the same market, so call this before sending an RFQ for a
 	// market you haven't seen. `created` tells you whether the market is new.
@@ -24200,7 +24322,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateWeatherPointMarketWithResponse Create Weather Point Market
 	//
-	// Returns the on-request weather market for a location, time window and
+	// Returns the weather cover market for a location, time window and
 	// threshold, creating it if it doesn't exist yet. The same request always
 	// returns the same market, so call this before sending an RFQ for a
 	// market you haven't seen. `created` tells you whether the market is new.
@@ -24267,7 +24389,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetWeatherPointAvailabilityWithResponse Get Weather Point Market Availability
 	//
-	// Returns which on-request weather markets can be created: whether
+	// Returns which weather cover markets can be created: whether
 	// creation is on, the NOAA MRMS domains a location may lie in, and the
 	// domains each offered variable may use. A variable missing from
 	// `variables` can't be created. `max_window_days` and
@@ -26930,6 +27052,54 @@ func (r SearchConcertsResponse2) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r SearchConcertsResponse2) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetDlpProgramsResponse2 struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *GetDlpProgramsResponse
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerError
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDlpProgramsResponse2) GetJSON200() *GetDlpProgramsResponse {
+	return r.JSON200
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetDlpProgramsResponse2) GetJSON500() *InternalServerError {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDlpProgramsResponse2) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDlpProgramsResponse2) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDlpProgramsResponse2) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDlpProgramsResponse2) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -33686,7 +33856,7 @@ func (c *ClientWithResponses) ConfirmRFQQuoteWithResponse(ctx context.Context, r
 
 // CreateConcertCancellationMarketWithBodyWithResponse Create Concert Cancellation Market
 //
-// Returns the on-request market on whether a concert is called off,
+// Returns the cover market on whether a concert is called off,
 // creating it if it doesn't exist yet. A market is defined by the show
 // (`jambase_event_id`), the date it is scheduled for and the `cover`:
 // `postponed`, `cancelled` or `either`. The same request always returns
@@ -33744,7 +33914,7 @@ func (c *ClientWithResponses) CreateConcertCancellationMarketWithBodyWithRespons
 
 // CreateConcertCancellationMarketWithResponse Create Concert Cancellation Market
 //
-// Returns the on-request market on whether a concert is called off,
+// Returns the cover market on whether a concert is called off,
 // creating it if it doesn't exist yet. A market is defined by the show
 // (`jambase_event_id`), the date it is scheduled for and the `cover`:
 // `postponed`, `cancelled` or `either`. The same request always returns
@@ -33802,7 +33972,7 @@ func (c *ClientWithResponses) CreateConcertCancellationMarketWithResponse(ctx co
 
 // GetConcertCancellationAvailabilityWithResponse Get Concert Cancellation Market Availability
 //
-// Returns which on-request concert markets are offered: whether they
+// Returns which concert cover markets are offered: whether they
 // are listed, the covers offered, how far ahead a show may be
 // scheduled, and the metros whose concerts
 // `GET /concert_cancellation_markets/concerts` lists. A cover missing
@@ -33871,6 +34041,21 @@ func (c *ClientWithResponses) SearchConcertsWithResponse(ctx context.Context, pa
 		return nil, err
 	}
 	return ParseSearchConcertsResponse2(rsp)
+}
+
+// GetDlpProgramsWithResponse Get DLP Programs
+//
+//	The public listing of the Designated Liquidity Provider (DLP) program, the one behind the DLP Rewards page: the programs taking bids, with their incentive period, the number of DLPs sought and when bidding closes; and the programs whose DLPs are selected and whose incentive period has not ended, with how many were selected. It carries no rates, makers or quoting requirements. It lists every program, in every category: the DLP Rewards page also leaves out the categories a visitor's website restriction blocks, and this endpoint does not, as `GET /incentive_programs` does not.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /dlp_programs (the `GetDlpPrograms` operationId).
+func (c *ClientWithResponses) GetDlpProgramsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDlpProgramsResponse2, error) {
+	rsp, err := c.GetDlpPrograms(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDlpProgramsResponse2(rsp)
 }
 
 // GetEventsWithResponse Get Events
@@ -34349,7 +34534,7 @@ func (c *ClientWithResponses) UpdateFCMEventContractDailyCapWithResponse(ctx con
 
 // CreateFlightDisruptionMarketWithBodyWithResponse Create Flight Disruption Market
 //
-// Returns the on-request market on whether a flight is canceled or
+// Returns the cover market on whether a flight is canceled or
 // delayed, creating it if it doesn't exist yet. A market is defined by
 // the flight (`carrier`, `flight_number`, `departure_airport`,
 // `arrival_airport` and `scheduled_date`), the `cover` (`cancelled`,
@@ -34407,7 +34592,7 @@ func (c *ClientWithResponses) CreateFlightDisruptionMarketWithBodyWithResponse(c
 
 // CreateFlightDisruptionMarketWithResponse Create Flight Disruption Market
 //
-// Returns the on-request market on whether a flight is canceled or
+// Returns the cover market on whether a flight is canceled or
 // delayed, creating it if it doesn't exist yet. A market is defined by
 // the flight (`carrier`, `flight_number`, `departure_airport`,
 // `arrival_airport` and `scheduled_date`), the `cover` (`cancelled`,
@@ -34465,7 +34650,7 @@ func (c *ClientWithResponses) CreateFlightDisruptionMarketWithResponse(ctx conte
 
 // GetFlightDisruptionAvailabilityWithResponse Get Flight Disruption Market Availability
 //
-// Returns which on-request flight markets can be created: whether
+// Returns which flight cover markets can be created: whether
 // creation is on, the covers and delay bases offered, the delay
 // thresholds a market may use, how soon and how far ahead a flight may
 // be scheduled, and the countries it may depart from. A cover missing
@@ -36044,7 +36229,7 @@ func (c *ClientWithResponses) GetStructuredTargetWithResponse(ctx context.Contex
 
 // CreateWeatherPointMarketWithBodyWithResponse Create Weather Point Market
 //
-// Returns the on-request weather market for a location, time window and
+// Returns the weather cover market for a location, time window and
 // threshold, creating it if it doesn't exist yet. The same request always
 // returns the same market, so call this before sending an RFQ for a
 // market you haven't seen. `created` tells you whether the market is new.
@@ -36117,7 +36302,7 @@ func (c *ClientWithResponses) CreateWeatherPointMarketWithBodyWithResponse(ctx c
 
 // CreateWeatherPointMarketWithResponse Create Weather Point Market
 //
-// Returns the on-request weather market for a location, time window and
+// Returns the weather cover market for a location, time window and
 // threshold, creating it if it doesn't exist yet. The same request always
 // returns the same market, so call this before sending an RFQ for a
 // market you haven't seen. `created` tells you whether the market is new.
@@ -36190,7 +36375,7 @@ func (c *ClientWithResponses) CreateWeatherPointMarketWithResponse(ctx context.C
 
 // GetWeatherPointAvailabilityWithResponse Get Weather Point Market Availability
 //
-// Returns which on-request weather markets can be created: whether
+// Returns which weather cover markets can be created: whether
 // creation is on, the NOAA MRMS domains a location may lie in, and the
 // domains each offered variable may use. A variable missing from
 // `variables` can't be created. `max_window_days` and
@@ -38324,6 +38509,39 @@ func ParseSearchConcertsResponse2(rsp *http.Response) (*SearchConcertsResponse2,
 			return nil, err
 		}
 		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetDlpProgramsResponse2 parses an HTTP response from a GetDlpProgramsWithResponse call
+func ParseGetDlpProgramsResponse2(rsp *http.Response) (*GetDlpProgramsResponse2, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDlpProgramsResponse2{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest GetDlpProgramsResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalServerError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
 
 	}
 
