@@ -1717,13 +1717,11 @@ type AmendOrderV2Request struct {
 	// ExchangeIndex Exchange shard index. If omitted, auto-routes when ticker is provided; otherwise defaults to 0. Use -1 to require auto-routing by ticker.
 	ExchangeIndex *ExchangeIndex `json:"exchange_index,omitempty"`
 
-	// ExpirationTime New Unix expiration timestamp in seconds. Omit to preserve the current expiry, or use 0 to remove it (good-till-canceled). A nonzero expiry must be in the future. Send the current price and total quantity for an expiry-only amendment; this preserves queue position.
+	// ExpirationTime New Unix expiration timestamp in seconds. Omit to preserve the current expiry, or use 0 to remove it (good-till-canceled). A nonzero expiry must be in the future. For an expiry-only amendment, omit the price and send the current total quantity to preserve queue position.
 	ExpirationTime *int64 `json:"expiration_time,omitempty"`
 
-	// Price Fixed-point US dollar string. Most request fields accept 2-4 decimal places (e.g., "0.56", "0.5600"); responses emit up to 6. Valid quote intervals for a given market are constrained by that market's price level structure.
-	//
-	// Example: 0.5600
-	Price FixedPointDollars `json:"price"`
+	// Price New limit price in fixed-point dollars. Omit to keep the resting price. Event markets reject an explicit "0.0000", which requests a price change.
+	Price *FixedPointDollars `json:"price,omitempty"`
 
 	// Side Side of the book for an order or trade. For event markets, this refers to the YES leg only: `bid` means buy YES, `ask` means sell YES. (Selling YES is economically equivalent to buying NO at `1 - price`, but this endpoint quotes everything from the YES side.)
 	Side BookSide `json:"side" validate:"required,oneof=bid ask"`
@@ -3647,8 +3645,14 @@ type GetBalanceResponse struct {
 	// Example: 0.5600
 	BalanceDollars FixedPointDollars `json:"balance_dollars"`
 
-	// PortfolioValue Member's portfolio value in cents for the requested account and exchange index. It includes all exchange indexes when `exchange_index` is omitted.
+	// PortfolioValue DEPRECATED: Member's portfolio value in cents, rounded down to a whole cent, for the requested account and exchange index. It includes all exchange indexes when `exchange_index` is omitted. Use `portfolio_value_dollars` instead.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	PortfolioValue int64 `json:"portfolio_value"`
+
+	// PortfolioValueDollars Fixed-point US dollar string. Most request fields accept 2-4 decimal places (e.g., "0.56", "0.5600"); responses emit up to 6. Valid quote intervals for a given market are constrained by that market's price level structure.
+	//
+	// Example: 0.5600
+	PortfolioValueDollars *FixedPointDollars `json:"portfolio_value_dollars,omitempty"`
 
 	// UpdatedTs Unix timestamp of the last update to the balance.
 	UpdatedTs int64 `json:"updated_ts"`
@@ -4067,8 +4071,14 @@ type GetPortfolioRestingOrderTotalValueResponse struct {
 	// RestingOrderValueBreakdown Total value of resting orders broken down by exchange index, with each balance expressed as a fixed-point dollar string.
 	RestingOrderValueBreakdown []IndexedBalance `json:"resting_order_value_breakdown"`
 
-	// TotalRestingOrderValue Total value of resting orders in cents
+	// TotalRestingOrderValue DEPRECATED: Total value of resting orders in cents, rounded down to a whole cent. Use `total_resting_order_value_dollars` instead.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	TotalRestingOrderValue int `json:"total_resting_order_value"`
+
+	// TotalRestingOrderValueDollars Fixed-point US dollar string. Most request fields accept 2-4 decimal places (e.g., "0.56", "0.5600"); responses emit up to 6. Valid quote intervals for a given market are constrained by that market's price level structure.
+	//
+	// Example: 0.5600
+	TotalRestingOrderValueDollars *FixedPointDollars `json:"total_resting_order_value_dollars,omitempty"`
 }
 
 // GetPositionsResponse defines model for GetPositionsResponse.
@@ -4828,6 +4838,9 @@ type Milestone struct {
 
 // MultivariateEventCollection defines model for MultivariateEventCollection.
 type MultivariateEventCollection struct {
+	// AllowedLegMisses The number of selected legs that may lose while a combo from this collection still pays Yes. `0` is a standard combo, in which every selected leg must win. With `1`, a combo of N legs pays Yes when at least N-1 legs win. Set when the collection is created and never changes; every market and RFQ from the collection carries the same value. Omitted only when the collection's rule cannot be read: do not treat a collection without it as standard.
+	AllowedLegMisses *int `json:"allowed_leg_misses,omitempty"`
+
 	// AssociatedEventTickers [DEPRECATED - Use associated_events instead] A list of events associated with the collection. Markets in these events can be passed as inputs to the Create endpoint.
 	AssociatedEventTickers []string `json:"associated_event_tickers"`
 
@@ -5709,8 +5722,14 @@ type Settlement struct {
 	// Example: 0.5600
 	NoTotalCostDollars FixedPointDollars `json:"no_total_cost_dollars"`
 
-	// Revenue Total revenue earned from this settlement in cents (winning contracts pay out 100 cents each).
+	// Revenue DEPRECATED: Total revenue earned from this settlement in cents, rounded down to a whole cent. Use `revenue_dollars` instead.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	Revenue int `json:"revenue"`
+
+	// RevenueDollars Fixed-point US dollar string. Most request fields accept 2-4 decimal places (e.g., "0.56", "0.5600"); responses emit up to 6. Valid quote intervals for a given market are constrained by that market's price level structure.
+	//
+	// Example: 0.5600
+	RevenueDollars *FixedPointDollars `json:"revenue_dollars,omitempty"`
 
 	// SettledTime Timestamp when the market was settled and payouts were processed.
 	SettledTime time.Time `json:"settled_time"`

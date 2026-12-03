@@ -3034,12 +3034,20 @@ type TickerPayloadMsg struct {
 	// Best ask price for yes side in dollars
 	YesAskDollars string `json:"yes_ask_dollars"`
 	// Fixed-point total contracts traded (2 decimals)
+	//
+	// Counted on both the YES and NO side of each trade; divide by 2 to compare with the REST market `volume_fp`.
 	VolumeFp string `json:"volume_fp"`
 	// Fixed-point open interest (2 decimals)
+	//
+	// Counted on both the YES and NO side of each contract; divide by 2 to compare with the REST market `open_interest_fp`.
 	OpenInterestFp string `json:"open_interest_fp"`
 	// Signed whole-dollar cumulative traded notional
+	//
+	// Counted on one side at $1 per contract; matches the REST market `volume_fp` rounded down to whole dollars.
 	DollarVolume int64 `json:"dollar_volume"`
 	// Signed whole-dollar open-interest notional
+	//
+	// Counted on one side at $1 per contract; matches the REST market `open_interest_fp` rounded down to whole dollars.
 	DollarOpenInterest int64 `json:"dollar_open_interest"`
 	// Fixed-point contracts at best bid (2 decimals)
 	YesBidSizeFp string `json:"yes_bid_size_fp"`

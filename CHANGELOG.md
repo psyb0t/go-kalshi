@@ -2,6 +2,15 @@
 
 All notable changes per release. Versions follow [semver](https://semver.org).
 
+## v0.16.0, 2026-12-03
+
+- Breaking: `AmendOrderV2Request.Price` changes type from `string` to `*FixedPointDollars` and is now optional. Omit it to keep the resting price, which an expiry-only amendment needs. Code that assigns a string must pass a pointer.
+- `GetBalanceResponse` adds `PortfolioValueDollars`. `GetBalanceResponse.PortfolioValue` is now marked deprecated.
+- `GetPortfolioRestingOrderTotalValueResponse` adds `TotalRestingOrderValueDollars`. `TotalRestingOrderValue` is now marked deprecated.
+- `Settlement` adds `RevenueDollars`. `Settlement.Revenue` is now marked deprecated.
+- `MultivariateEventCollection` adds `AllowedLegMisses`, the number of legs that may lose while a combo still pays Yes. It is omitted when the collection's rule cannot be read.
+- Doc comments: the `ws` `TickerPayloadMsg` fields `VolumeFp`, `OpenInterestFp`, `DollarVolume` and `DollarOpenInterest` now say how they are counted against the REST market values. The `AmendOrderV2Request.ExpirationTime` docs say to omit the price for an expiry-only amendment.
+
 ## v0.15.0, 2026-12-02
 
 - The REST client adds the DLP programs endpoint: `GetDlpPrograms` on `Client`, with `GetDlpProgramsWithResponse` on `ClientWithResponses`. `NewGetDlpProgramsRequest` and `ParseGetDlpProgramsResponse2` build and parse the call.
