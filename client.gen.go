@@ -4098,6 +4098,18 @@ type GetQuoteResponse struct {
 	Quote Quote `json:"quote"`
 }
 
+// GetQuoteStatsResponse defines model for GetQuoteStatsResponse.
+type GetQuoteStatsResponse struct {
+	// Batch Your accepted quotes on RFQ batches. An accepted batch quote counts once.
+	Batch QuoteCounts `json:"batch"`
+
+	// LastBurstStartedTs When your latest burst began. Omitted if you have had none.
+	LastBurstStartedTs *time.Time `json:"last_burst_started_ts,omitempty"`
+
+	// Single Your accepted quotes on single RFQs.
+	Single QuoteCounts `json:"single"`
+}
+
 // GetQuotesResponse defines model for GetQuotesResponse.
 type GetQuotesResponse struct {
 	// Cursor Cursor for pagination to get the next page of results
@@ -5321,6 +5333,18 @@ type QuoteAcceptedSide string
 
 // QuoteStatus Current status of the quote
 type QuoteStatus string
+
+// QuoteCounts defines model for QuoteCounts.
+type QuoteCounts struct {
+	// AcceptedCount Accepted quotes.
+	AcceptedCount int `json:"accepted_count"`
+
+	// ConfirmedCount Of those, the quotes you confirmed, apart from any in `penalized_count`.
+	ConfirmedCount int `json:"confirmed_count"`
+
+	// PenalizedCount Of those, the quotes cancelled in a way that counts toward your quote timeout.
+	PenalizedCount int `json:"penalized_count"`
+}
 
 // RFQ defines model for RFQ.
 type RFQ struct {
@@ -7752,6 +7776,17 @@ type ClientInterface interface {
 	// Corresponds with POST /communications/quotes (the `CreateQuote` operationId).
 	CreateQuote(ctx context.Context, body CreateQuoteJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetQuoteStats Get Quote Stats
+	//
+	// How many of your latest 10,000 accepted quotes you confirmed, and how many count toward the [quote timeout](/getting_started/rfqs#post-only-quotes).
+	//
+	// **Quote burst:** once an hour, if you would be timed out, you get a three-minute burst instead, during which a lower confirmation rate is allowed.
+	//
+	// **Rate limit:** one request per second, in its own bucket.
+	//
+	// Corresponds with GET /communications/quotes/stats (the `GetQuoteStats` operationId).
+	GetQuoteStats(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// DeleteQuote Delete Quote
 	//
 	// DEPRECATED: Use DELETE /communications/rfqs/{rfq_id}/quotes/{quote_id} instead. Endpoint for deleting a quote, which means it can no longer be accepted.
@@ -9961,6 +9996,27 @@ func (c *Client) CreateQuoteWithBody(ctx context.Context, contentType string, bo
 // Corresponds with POST /communications/quotes (the `CreateQuote` operationId).
 func (c *Client) CreateQuote(ctx context.Context, body CreateQuoteJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCreateQuoteRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetQuoteStats Get Quote Stats
+//
+// How many of your latest 10,000 accepted quotes you confirmed, and how many count toward the [quote timeout](/getting_started/rfqs#post-only-quotes).
+//
+// **Quote burst:** once an hour, if you would be timed out, you get a three-minute burst instead, during which a lower confirmation rate is allowed.
+//
+// **Rate limit:** one request per second, in its own bucket.
+//
+// Corresponds with GET /communications/quotes/stats (the `GetQuoteStats` operationId).
+func (c *Client) GetQuoteStats(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetQuoteStatsRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -14160,6 +14216,33 @@ func NewCreateQuoteRequestWithBody(server string, contentType string, body io.Re
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetQuoteStatsRequest constructs an http.Request for the GetQuoteStats method
+func NewGetQuoteStatsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/communications/quotes/stats")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -22388,6 +22471,19 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /communications/quotes (the `CreateQuote` operationId).
 	CreateQuoteWithResponse(ctx context.Context, body CreateQuoteJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateQuoteResponse2, error)
 
+	// GetQuoteStatsWithResponse Get Quote Stats
+	//
+	// How many of your latest 10,000 accepted quotes you confirmed, and how many count toward the [quote timeout](/getting_started/rfqs#post-only-quotes).
+	//
+	// **Quote burst:** once an hour, if you would be timed out, you get a three-minute burst instead, during which a lower confirmation rate is allowed.
+	//
+	// **Rate limit:** one request per second, in its own bucket.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /communications/quotes/stats (the `GetQuoteStats` operationId).
+	GetQuoteStatsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetQuoteStatsResponse2, error)
+
 	// DeleteQuoteWithResponse Delete Quote
 	//
 	// DEPRECATED: Use DELETE /communications/rfqs/{rfq_id}/quotes/{quote_id} instead. Endpoint for deleting a quote, which means it can no longer be accepted.
@@ -25249,6 +25345,68 @@ func (r CreateQuoteResponse2) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r CreateQuoteResponse2) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetQuoteStatsResponse2 struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *GetQuoteStatsResponse
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitError
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerError
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetQuoteStatsResponse2) GetJSON200() *GetQuoteStatsResponse {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetQuoteStatsResponse2) GetJSON401() *UnauthorizedError {
+	return r.JSON401
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetQuoteStatsResponse2) GetJSON429() *RateLimitError {
+	return r.JSON429
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetQuoteStatsResponse2) GetJSON500() *InternalServerError {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetQuoteStatsResponse2) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetQuoteStatsResponse2) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetQuoteStatsResponse2) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetQuoteStatsResponse2) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -33398,6 +33556,25 @@ func (c *ClientWithResponses) CreateQuoteWithResponse(ctx context.Context, body 
 	return ParseCreateQuoteResponse2(rsp)
 }
 
+// GetQuoteStatsWithResponse Get Quote Stats
+//
+// How many of your latest 10,000 accepted quotes you confirmed, and how many count toward the [quote timeout](/getting_started/rfqs#post-only-quotes).
+//
+// **Quote burst:** once an hour, if you would be timed out, you get a three-minute burst instead, during which a lower confirmation rate is allowed.
+//
+// **Rate limit:** one request per second, in its own bucket.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /communications/quotes/stats (the `GetQuoteStats` operationId).
+func (c *ClientWithResponses) GetQuoteStatsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetQuoteStatsResponse2, error) {
+	rsp, err := c.GetQuoteStats(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetQuoteStatsResponse2(rsp)
+}
+
 // DeleteQuoteWithResponse Delete Quote
 //
 // DEPRECATED: Use DELETE /communications/rfqs/{rfq_id}/quotes/{quote_id} instead. Endpoint for deleting a quote, which means it can no longer be accepted.
@@ -37061,6 +37238,53 @@ func ParseCreateQuoteResponse2(rsp *http.Response) (*CreateQuoteResponse2, error
 			headers.XRetryAfter = &value
 		}
 		response.Headers409 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetQuoteStatsResponse2 parses an HTTP response from a GetQuoteStatsWithResponse call
+func ParseGetQuoteStatsResponse2(rsp *http.Response) (*GetQuoteStatsResponse2, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetQuoteStatsResponse2{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest GetQuoteStatsResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest UnauthorizedError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalServerError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
 	}
 
 	return response, nil

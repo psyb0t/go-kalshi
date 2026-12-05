@@ -2,6 +2,12 @@
 
 All notable changes per release. Versions follow [semver](https://semver.org).
 
+## v0.16.1, 2026-12-05
+
+- The REST client adds the quote stats endpoint, `GET /communications/quotes/stats`: `GetQuoteStats` on `Client`, with `GetQuoteStatsWithResponse` on `ClientWithResponses`. `NewGetQuoteStatsRequest` and `ParseGetQuoteStatsResponse2` build and parse the call.
+- New REST types: `GetQuoteStatsResponse`, `GetQuoteStatsResponse2` and `QuoteCounts`. `GetQuoteStatsResponse` has `Batch`, `Single` and an optional `LastBurstStartedTs`. `QuoteCounts` has `AcceptedCount`, `ConfirmedCount` and `PenalizedCount`.
+- `GetQuoteStats` and `GetQuoteStatsWithResponse` are also added to `ClientInterface` and `ClientWithResponsesInterface`. Custom types that implement these interfaces must add the two methods.
+
 ## v0.16.0, 2026-12-03
 
 - Breaking: `AmendOrderV2Request.Price` changes type from `string` to `*FixedPointDollars` and is now optional. Omit it to keep the resting price, which an expiry-only amendment needs. Code that assigns a string must pass a pointer.
