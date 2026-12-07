@@ -159,6 +159,7 @@ const MarketPositionsAddressTemplate = "market_positions"
 // - No additional channel-level authentication beyond the authenticated WebSocket connection
 // - Receives lifecycle notifications for all markets and events except multivariate ones (tickers starting with `KXMVE`, sent on `multivariate_market_lifecycle`) and cover markets (tickers starting with `KXRFQ`, sent on `cover_market_lifecycle`); `market_ticker` filters are not supported
 // - Event creation notifications
+// - Event finalization notifications, sent once every market in an event has settled
 //
 // **Use case:** Tracking market lifecycle including creation, de(activation), close date changes, determination, settlement, price level structure changes, and metadata updates
 const MarketLifecycleV2AddressTemplate = "market_lifecycle_v2"
@@ -4394,6 +4395,114 @@ func (v EventFeeUpdatePayloadMsgFeeTypeOverride) Validate() error {
 	return asyncapirt.Invalid("EventFeeUpdatePayloadMsgFeeTypeOverride", fmt.Sprintf("unknown value %v", v))
 }
 
+type EventFinalizedPayload struct {
+	Type string `json:"type"`
+	// Server-generated subscription identifier (sid) used to identify the channel
+	Sid SubscriptionID `json:"sid"`
+	// Sequential number that should be checked if you want to guarantee you received all the messages. Used for snapshot/delta consistency
+	Seq SequenceNumber           `json:"seq"`
+	Msg EventFinalizedPayloadMsg `json:"msg"`
+	// Unix timestamp in milliseconds when Kalshi queued this message at the network layer.
+	SendingTsMs *SendingTimestampMs `json:"sending_ts_ms,omitempty"`
+}
+
+// UnmarshalJSON decodes EventFinalizedPayload strictly. Required properties must be
+// present and the decoded value must pass Validate.
+func (v *EventFinalizedPayload) UnmarshalJSON(data []byte) error {
+	members, err := asyncapirt.DecodeObject(data, "EventFinalizedPayload")
+	if err != nil {
+		return err
+	}
+
+	if err := asyncapirt.RequireKeys("EventFinalizedPayload", members, "type", "sid", "seq", "msg"); err != nil {
+		return err
+	}
+
+	type plain EventFinalizedPayload
+
+	var decoded plain
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return asyncapirt.DecodeError("EventFinalizedPayload", err)
+	}
+
+	*v = EventFinalizedPayload(decoded)
+
+	if _, ok := members["type"]; ok {
+		if err := asyncapirt.CheckConst("EventFinalizedPayload.type", v.Type, "event_finalized"); err != nil {
+			return err
+		}
+	}
+
+	return v.Validate()
+}
+
+// MarshalJSON encodes EventFinalizedPayload with its const properties filled in.
+func (v EventFinalizedPayload) MarshalJSON() ([]byte, error) {
+	type plain EventFinalizedPayload
+
+	encoded := plain(v)
+	encoded.Type = "event_finalized"
+
+	data, err := json.Marshal(encoded)
+	if err != nil {
+		return nil, ctxerrors.Wrapf(commerr.ErrInvalidValue, "EventFinalizedPayload: %v", err)
+	}
+
+	return data, nil
+}
+
+// Validate checks the constraints the schema declares for EventFinalizedPayload.
+func (v EventFinalizedPayload) Validate() error {
+	if err := asyncapirt.CheckMinimum("sid", float64(v.Sid), 1); err != nil {
+		return err
+	}
+	if err := asyncapirt.CheckMinimum("seq", float64(v.Seq), 1); err != nil {
+		return err
+	}
+	if err := v.Msg.Validate(); err != nil {
+		return ctxerrors.Wrap(err, "msg")
+	}
+
+	return nil
+}
+
+type EventFinalizedPayloadMsg struct {
+	// Unique identifier for the event
+	EventTicker string `json:"event_ticker"`
+	// Unix timestamp for when the event's last market settled (in seconds). Equal to the `settled_ts` of that market's `settled` message
+	FinalizedTs int64 `json:"finalized_ts"`
+}
+
+// UnmarshalJSON decodes EventFinalizedPayloadMsg strictly. Required properties must be
+// present and the decoded value must pass Validate.
+func (v *EventFinalizedPayloadMsg) UnmarshalJSON(data []byte) error {
+	members, err := asyncapirt.DecodeObject(data, "EventFinalizedPayloadMsg")
+	if err != nil {
+		return err
+	}
+
+	if err := asyncapirt.RequireKeys("EventFinalizedPayloadMsg", members, "event_ticker", "finalized_ts"); err != nil {
+		return err
+	}
+
+	type plain EventFinalizedPayloadMsg
+
+	var decoded plain
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return asyncapirt.DecodeError("EventFinalizedPayloadMsg", err)
+	}
+
+	*v = EventFinalizedPayloadMsg(decoded)
+
+	return v.Validate()
+}
+
+// Validate checks the constraints the schema declares for EventFinalizedPayloadMsg.
+func (v EventFinalizedPayloadMsg) Validate() error {
+
+	return nil
+}
+
 type MultivariateMarketLifecyclePayload struct {
 	Type string `json:"type"`
 	// Server-generated subscription identifier (sid) used to identify the channel
@@ -8125,6 +8234,10 @@ const (
 	// Payload: EventFeeUpdatePayload.
 	// Content type: application/json.
 	MessageEventFeeUpdate = "event_fee_update"
+	// Emitted once every market in an event has settled
+	// Payload: EventFinalizedPayload.
+	// Content type: application/json.
+	MessageEventFinalized = "event_finalized"
 	// Multivariate market lifecycle events (created, activated, deactivated, close_date_updated, determined, settled)
 	// Payload: MultivariateMarketLifecyclePayload.
 	// Content type: application/json.
@@ -8552,6 +8665,20 @@ var receivedMessages = []asyncapirt.Candidate{
 		},
 	},
 	{
+		Name: MessageEventFinalized,
+		Matchers: []asyncapirt.Matcher{
+			{Pointer: "/type", Value: "\"event_finalized\""},
+		},
+		Decode: func(data []byte) (any, error) {
+			var payload EventFinalizedPayload
+			if err := asyncapirt.UnmarshalStrict(data, &payload); err != nil {
+				return nil, err
+			}
+
+			return payload, nil
+		},
+	},
+	{
 		Name: MessageMultivariateMarketLifecycle,
 		Matchers: []asyncapirt.Matcher{
 			{Pointer: "/type", Value: "\"multivariate_market_lifecycle\""},
@@ -8968,6 +9095,10 @@ type Handler interface {
 	// Payload: EventFeeUpdatePayload.
 	// Content type: application/json.
 	HandleEventFeeUpdate(ctx context.Context, payload EventFeeUpdatePayload) error
+	// Emitted once every market in an event has settled
+	// Payload: EventFinalizedPayload.
+	// Content type: application/json.
+	HandleEventFinalized(ctx context.Context, payload EventFinalizedPayload) error
 	// Multivariate market lifecycle events (created, activated, deactivated, close_date_updated, determined, settled)
 	// Payload: MultivariateMarketLifecyclePayload.
 	// Content type: application/json.
@@ -9177,6 +9308,11 @@ func (UnimplementedHandler) HandleMilestoneUpdated(context.Context, MilestoneUpd
 
 // HandleEventFeeUpdate ignores the message.
 func (UnimplementedHandler) HandleEventFeeUpdate(context.Context, EventFeeUpdatePayload) error {
+	return nil
+}
+
+// HandleEventFinalized ignores the message.
+func (UnimplementedHandler) HandleEventFinalized(context.Context, EventFinalizedPayload) error {
 	return nil
 }
 
@@ -9554,6 +9690,17 @@ func Dispatch(ctx context.Context, handler Handler, message ReceivedMessage) err
 		}
 
 		if err := handler.HandleEventFeeUpdate(ctx, payload); err != nil {
+			return ctxerrors.Wrapf(err, "handle %s", message.Name)
+		}
+
+		return nil
+	case MessageEventFinalized:
+		payload, ok := message.Payload.(EventFinalizedPayload)
+		if !ok {
+			return ctxerrors.Wrapf(commerr.ErrInvalidValue, "%s payload is %T", message.Name, message.Payload)
+		}
+
+		if err := handler.HandleEventFinalized(ctx, payload); err != nil {
 			return ctxerrors.Wrapf(err, "handle %s", message.Name)
 		}
 

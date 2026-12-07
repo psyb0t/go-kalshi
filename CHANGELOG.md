@@ -2,6 +2,12 @@
 
 All notable changes per release. Versions follow [semver](https://semver.org).
 
+## v0.17.0, 2026-12-07
+
+- `ws` adds the `event_finalized` message, sent once every market in an event has settled: `MessageEventFinalized`, `EventFinalizedPayload` and `EventFinalizedPayloadMsg`. The message has `EventTicker` and `FinalizedTs`, the Unix time in seconds when the event's last market settled.
+- Breaking: `ws.Handler` gains `HandleEventFinalized`. Types that implement `Handler` without embedding `UnimplementedHandler` must add it. `UnimplementedHandler` has a no-op version.
+- Doc comment: the `MarketLifecycleV2AddressTemplate` channel docs now list event finalization notifications.
+
 ## v0.16.1, 2026-12-05
 
 - The REST client adds the quote stats endpoint, `GET /communications/quotes/stats`: `GetQuoteStats` on `Client`, with `GetQuoteStatsWithResponse` on `ClientWithResponses`. `NewGetQuoteStatsRequest` and `ParseGetQuoteStatsResponse2` build and parse the call.
