@@ -2,6 +2,10 @@
 
 All notable changes per release. Versions follow [semver](https://semver.org).
 
+## v0.17.1, 2026-12-08
+
+- Doc comment: the production limit for directly managed API keys per account is now 200, up from 100. This changes the docs on `CreateApiKey`, `CreateApiKeyWithBody`, `GenerateApiKey` and `GenerateApiKeyWithBody` on `Client`, `ClientInterface` and `ClientWithResponsesInterface`, and on the matching `WithResponse` methods on `ClientWithResponses`.
+
 ## v0.17.0, 2026-12-07
 
 - `ws` adds the `event_finalized` message, sent once every market in an event has settled: `MessageEventFinalized`, `EventFinalizedPayload` and `EventFinalizedPayloadMsg`. The message has `EventTicker` and `FinalizedTs`, the Unix time in seconds when the event's last market settled.
