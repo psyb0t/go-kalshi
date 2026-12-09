@@ -69,7 +69,6 @@ func readmeWS() {
 	}()
 
 	err = client.SendSubscribe(ctx, kalshiws.SubscribeCommandPayload{
-		ID: 1,
 		Params: kalshiws.SubscribeCommandPayloadParams{
 			Channels: []kalshiws.SubscribeCommandPayloadParamsChannelsItem{
 				kalshiws.SubscribeCommandPayloadParamsChannelsItemTicker,

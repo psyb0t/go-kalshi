@@ -2,6 +2,16 @@
 
 All notable changes per release. Versions follow [semver](https://semver.org).
 
+## v0.18.0, 2026-12-09
+
+- Breaking: `Market.FunctionalStrike` is removed from the REST types. Kalshi dropped the field from the spec.
+- Breaking: the command `ID` field is now optional and changes type from `int64` to `*CommandID` on `SubscribeCommandPayload`, `UnsubscribeCommandPayload`, `ListSubscriptionsCommandPayload` and `UpdateSubscriptionCommandPayload`, in both `ws` and `perpsws`. In `ws` the same change applies to `CfbenchmarksUpdateSubscriptionCommandPayload`, `EbattleUpdateSubscriptionCommandPayload` and `PythUpdateSubscriptionCommandPayload`. Code that assigns a number must pass a pointer to a `CommandID`, or omit the field.
+- REST response wrappers add typed error bodies. Many gain `JSON403` and `JSON429`, with `GetJSON403` and `GetJSON429` accessors. `CancelAllOrdersResponse`, `CancelOrderV2Response2`, `DeleteOrderGroupResponse`, `GetOrderGroupResponse2`, `ResetOrderGroupResponse` and `TriggerOrderGroupResponse` also gain `JSON400`. `AcceptBlockTradeProposalResponse` and `CancelBlockTradeProposalResponse` also gain `JSON409`.
+- `DepositTypeBankTransfer`, `DepositTypeCashVoucher` and `WithdrawalTypeBankTransfer` are added.
+- Doc comments: FCM subtrader API keys can now read their own subtrader's data on `GET /fcm/orders`, `GET /fcm/positions`, `GET /fcm/subtraders/event_contract_daily_cap` and the Perps `GET /margin/fcm/subtraders/risk_controls`. Other endpoints stay denied.
+- Doc comments: the API usage level list adds `advanced`, `PostOnly` says how a rejected order is reported, `TsMs` is `null` instead of absent on errored orders and cancels, and the market candlesticks docs say the order is not guaranteed. The `Action` and `Side` deprecation date moves to May 28, 2026.
+- Updated the README, the agent skill and the `ws` README test examples to drop the `ID: 1` line from `SendSubscribe`, since the field is now optional.
+
 ## v0.17.1, 2026-12-08
 
 - Doc comment: the production limit for directly managed API keys per account is now 200, up from 100. This changes the docs on `CreateApiKey`, `CreateApiKeyWithBody`, `GenerateApiKey` and `GenerateApiKeyWithBody` on `Client`, `ClientInterface` and `ClientWithResponsesInterface`, and on the matching `WithResponse` methods on `ClientWithResponses`.

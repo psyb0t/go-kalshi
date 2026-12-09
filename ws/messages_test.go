@@ -184,13 +184,14 @@ func (r *recordingTransport) Close() error {
 func TestClientSendSubscribeWritesTheCommand(t *testing.T) {
 	t.Parallel()
 
+	id := kalshiws.CommandID(subscribeID)
 	transport := &recordingTransport{}
 	client := kalshiws.NewClient(transport)
 
 	err := client.SendSubscribe(
 		context.Background(),
 		kalshiws.SubscribeCommandPayload{
-			ID: subscribeID,
+			ID: &id,
 			Params: kalshiws.SubscribeCommandPayloadParams{
 				Channels: []kalshiws.SubscribeCommandPayloadParamsChannelsItem{
 					kalshiws.SubscribeCommandPayloadParamsChannelsItemTicker,

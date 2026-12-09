@@ -275,11 +275,13 @@ func (e DepositStatus) Valid() bool {
 
 // Defines values for DepositType.
 const (
-	DepositTypeAch    DepositType = "ach"
-	DepositTypeApm    DepositType = "apm"
-	DepositTypeCrypto DepositType = "crypto"
-	DepositTypeDebit  DepositType = "debit"
-	DepositTypeWire   DepositType = "wire"
+	DepositTypeAch          DepositType = "ach"
+	DepositTypeApm          DepositType = "apm"
+	DepositTypeBankTransfer DepositType = "bank_transfer"
+	DepositTypeCashVoucher  DepositType = "cash_voucher"
+	DepositTypeCrypto       DepositType = "crypto"
+	DepositTypeDebit        DepositType = "debit"
+	DepositTypeWire         DepositType = "wire"
 )
 
 // Valid indicates whether the value is a known member of the DepositType enum.
@@ -288,6 +290,10 @@ func (e DepositType) Valid() bool {
 	case DepositTypeAch:
 		return true
 	case DepositTypeApm:
+		return true
+	case DepositTypeBankTransfer:
+		return true
+	case DepositTypeCashVoucher:
 		return true
 	case DepositTypeCrypto:
 		return true
@@ -1169,11 +1175,12 @@ func (e WithdrawalStatus) Valid() bool {
 
 // Defines values for WithdrawalType.
 const (
-	WithdrawalTypeAch    WithdrawalType = "ach"
-	WithdrawalTypeApm    WithdrawalType = "apm"
-	WithdrawalTypeCrypto WithdrawalType = "crypto"
-	WithdrawalTypeDebit  WithdrawalType = "debit"
-	WithdrawalTypeWire   WithdrawalType = "wire"
+	WithdrawalTypeAch          WithdrawalType = "ach"
+	WithdrawalTypeApm          WithdrawalType = "apm"
+	WithdrawalTypeBankTransfer WithdrawalType = "bank_transfer"
+	WithdrawalTypeCrypto       WithdrawalType = "crypto"
+	WithdrawalTypeDebit        WithdrawalType = "debit"
+	WithdrawalTypeWire         WithdrawalType = "wire"
 )
 
 // Valid indicates whether the value is a known member of the WithdrawalType enum.
@@ -1182,6 +1189,8 @@ func (e WithdrawalType) Valid() bool {
 	case WithdrawalTypeAch:
 		return true
 	case WithdrawalTypeApm:
+		return true
+	case WithdrawalTypeBankTransfer:
 		return true
 	case WithdrawalTypeCrypto:
 		return true
@@ -1766,7 +1775,7 @@ type ApiKey struct {
 	// ApiKeyId Unique identifier for the API key
 	ApiKeyId string `json:"api_key_id"`
 
-	// FcmSubtraderId If set, the API key is bound to this single FCM subtrader ({fcm_user_id}_{suffix}) and is usable only as that institution's trading credential - FIX sessions and subtrader-scoped margin WebSocket sessions; every REST endpoint is denied. Absent/null means the key carries no subtrader binding.
+	// FcmSubtraderId If set, the API key is bound to this single FCM subtrader ({fcm_user_id}_{suffix}) and is usable only as that institution's trading credential - FIX sessions and subtrader-scoped margin WebSocket sessions. On REST it can only read its own subtrader's data through `GET /fcm/orders`, `GET /fcm/positions`, `GET /fcm/subtraders/event_contract_daily_cap` and the Perps `GET /margin/fcm/subtraders/risk_controls`; every other authenticated endpoint is denied. Absent/null means the key carries no subtrader binding.
 	FcmSubtraderId *string `json:"fcm_subtrader_id,omitempty"`
 
 	// KeyType Signing algorithm of this key, derived from its stored public key. Present for RSA and Ed25519 keys, including existing keys. Omitted when the algorithm is unknown.
@@ -1796,12 +1805,12 @@ type ApiUsageLevelGrant struct {
 	// ExpiresTs Unix timestamp (seconds) when the grant expires. Absent for permanent grants.
 	ExpiresTs *int64 `json:"expires_ts,omitempty"`
 
-	// Level API usage level this grant confers (for example, expert, premier, paragon, prime, or prestige).
+	// Level API usage level this grant confers (for example, advanced, expert, premier, paragon, prime, or prestige).
 	//
 	// Example: prestige
 	Level string `json:"level"`
 
-	// Source How the grant was created: "volume" (earned from trading volume) or "manual" (assigned by Kalshi).
+	// Source How the grant was created: "volume" (earned from trading volume) or "manual" (assigned by Kalshi, or created by Upgrade Account API Usage Level).
 	Source string `json:"source"`
 }
 
@@ -1828,7 +1837,7 @@ type ApplySubaccountTransferResponse = map[string]interface{}
 
 // AssociatedEvent defines model for AssociatedEvent.
 type AssociatedEvent struct {
-	// ActiveQuoters List of active quoters for this event.
+	// ActiveQuoters List of active quoters for this event. Currently always empty.
 	ActiveQuoters []string `json:"active_quoters"`
 
 	// IsYesOnly Whether only the 'yes' side can be used for this event.
@@ -1892,7 +1901,7 @@ type BatchCancelOrdersV2Response struct {
 		// Example: 10.00
 		ReducedBy FixedPointCount `json:"reduced_by"`
 
-		// TsMs Matching engine timestamp at which the cancellation was processed, as Unix epoch milliseconds. Absent when the cancel errored.
+		// TsMs Matching engine timestamp at which the cancellation was processed, as Unix epoch milliseconds. `null` when the cancel errored.
 		TsMs *int64 `json:"ts_ms"`
 	} `json:"orders"`
 }
@@ -1928,14 +1937,14 @@ type BatchCreateOrdersV2Response struct {
 		// Example: 10.00
 		RemainingCount *FixedPointCount `json:"remaining_count"`
 
-		// TsMs Matching engine timestamp at which the order was processed, as Unix epoch milliseconds. Absent when the request errored.
+		// TsMs Matching engine timestamp at which the order was processed, as Unix epoch milliseconds. `null` when the order errored.
 		TsMs *int64 `json:"ts_ms"`
 	} `json:"orders"`
 }
 
 // BatchGetMarketCandlesticksResponse defines model for BatchGetMarketCandlesticksResponse.
 type BatchGetMarketCandlesticksResponse struct {
-	// Markets Array of market candlestick data, one entry per requested market.
+	// Markets Array of market candlestick data, one entry per market, in no guaranteed order. A requested ticker that does not match any market has no entry.
 	Markets []MarketCandlesticksResponse `json:"markets"`
 }
 
@@ -2002,7 +2011,7 @@ type BlockTradeProposal struct {
 	// BuyerUserId User ID of the buyer. Empty when the authenticated user is not the buyer.
 	BuyerUserId string `json:"buyer_user_id"`
 
-	// Centicount Number of contracts in centicounts
+	// Centicount Number of contracts in centicounts, hundredths of a contract (100 is one contract)
 	Centicount int64 `json:"centicount"`
 
 	// CreatedTs Timestamp when the proposal was created
@@ -2023,7 +2032,7 @@ type BlockTradeProposal struct {
 	// MarketTicker The ticker of the market for this block trade
 	MarketTicker string `json:"market_ticker"`
 
-	// PriceCentiCents Price in centi-cents
+	// PriceCentiCents Price per contract in centi-cents, hundredths of a cent (5000 is $0.50)
 	PriceCentiCents int64 `json:"price_centi_cents"`
 
 	// ProposerUserId User ID of the proposal creator
@@ -2209,7 +2218,7 @@ type ConcertMetro struct {
 
 // CreateApiKeyRequest defines model for CreateApiKeyRequest.
 type CreateApiKeyRequest struct {
-	// FcmSubtraderId FCM members only. If set, binds the API key to a single FCM subtrader that you own, spelled {your_user_id}_{suffix} with a suffix of 1-16 case-sensitive ASCII alphanumeric characters. The subtrader must already exist. A bound key is the institution's trading credential for that subtrader - FIX order-entry and market-data sessions, plus margin WebSocket sessions scoped to the subtrader's own data - and is denied on every REST endpoint, including key management. Mutually exclusive with subaccount.
+	// FcmSubtraderId FCM members only. If set, binds the API key to a single FCM subtrader that you own, spelled {your_user_id}_{suffix} with a suffix of 1-16 case-sensitive ASCII alphanumeric characters. The subtrader must already exist. A bound key is the institution's trading credential for that subtrader - FIX order-entry and market-data sessions, plus margin WebSocket sessions scoped to the subtrader's own data. On REST it can only read its own subtrader's data through `GET /fcm/orders`, `GET /fcm/positions`, `GET /fcm/subtraders/event_contract_daily_cap` and the Perps `GET /margin/fcm/subtraders/risk_controls`; every other authenticated endpoint, including key management, is denied. Mutually exclusive with subaccount.
 	FcmSubtraderId *string `json:"fcm_subtrader_id,omitempty"`
 
 	// Name Name for the API key. This helps identify the key's purpose
@@ -2436,7 +2445,7 @@ type CreateMarketInMultivariateEventCollectionResponse struct {
 
 // CreateOrderGroupRequest defines model for CreateOrderGroupRequest.
 type CreateOrderGroupRequest struct {
-	// ContractsLimit Specifies the maximum number of contracts that can be matched within this group over a rolling 15-second window. Whole contracts only. Provide contracts_limit or contracts_limit_fp; if both provided they must match.
+	// ContractsLimit Specifies the contracts limit for this group over a rolling window. The group triggers when the contracts matched in the window exceed this number. Whole contracts only. Provide contracts_limit or contracts_limit_fp; if both provided they must match.
 	ContractsLimit int64 `json:"contracts_limit,omitempty" validate:"omitempty,gte=1"`
 
 	// ContractsLimitFp Fixed-point contract count string (2 decimals, e.g., "10.00"; referred to as "fp" in field names). Requests accept 0-2 decimal places (e.g., "10", "10.0", "10.00"); responses always emit 2 decimals. Fractional contract values (e.g., "2.50") are supported; the minimum granularity is 0.01 contracts.
@@ -2488,7 +2497,9 @@ type CreateOrderV2Request struct {
 
 	// OrderGroupId The order group this order is part of
 	OrderGroupId string `json:"order_group_id,omitempty"`
-	PostOnly     *bool  `json:"post_only,omitempty"`
+
+	// PostOnly If true, the order is rejected instead of trading when it would cross the book. A single order create returns `400`; in a batch create the batch still returns `201` and that order's entry carries the `error` object. Only valid with `good_till_canceled`; combining it with `immediate_or_cancel` or `fill_or_kill` is rejected.
+	PostOnly *bool `json:"post_only,omitempty"`
 
 	// Price Fixed-point US dollar string. Most request fields accept 2-4 decimal places (e.g., "0.56", "0.5600"); responses emit up to 6. Valid quote intervals for a given market are constrained by that market's price level structure.
 	//
@@ -2576,7 +2587,9 @@ type CreateOrderWithExitTriggerRequest struct {
 
 	// OrderGroupId The order group this order is part of
 	OrderGroupId string `json:"order_group_id,omitempty"`
-	PostOnly     *bool  `json:"post_only,omitempty"`
+
+	// PostOnly If true, the order is rejected instead of trading when it would cross the book. A single order create returns `400`; in a batch create the batch still returns `201` and that order's entry carries the `error` object. Only valid with `good_till_canceled`; combining it with `immediate_or_cancel` or `fill_or_kill` is rejected.
+	PostOnly *bool `json:"post_only,omitempty"`
 
 	// Price Fixed-point US dollar string. Most request fields accept 2-4 decimal places (e.g., "0.56", "0.5600"); responses emit up to 6. Valid quote intervals for a given market are constrained by that market's price level structure.
 	//
@@ -3238,7 +3251,7 @@ type ExchangeStatus struct {
 	// ExchangeActive False if the core Kalshi exchange is no longer taking any state changes at all. This includes but is not limited to trading, new users, and transfers. True unless we are under maintenance.
 	ExchangeActive bool `json:"exchange_active"`
 
-	// ExchangeEstimatedResumeTime Estimated downtime for the current exchange maintenance window. However, this is not guaranteed and can be extended.
+	// ExchangeEstimatedResumeTime Estimated time at which the exchange resumes from the current maintenance window. However, this is not guaranteed and can be extended.
 	ExchangeEstimatedResumeTime *time.Time `json:"exchange_estimated_resume_time,omitempty"`
 
 	// ExchangeIndexStatuses Status of each exchange index. The top-level fields above reflect the default exchange index (0). Absent when the per-index breakdown is unavailable.
@@ -3326,7 +3339,7 @@ type FeeType string
 
 // Fill defines model for Fill.
 type Fill struct {
-	// Action Deprecated. Use `outcome_side` (or `book_side`) instead. See [Order direction](/getting_started/order_direction). This field will not be removed before May 14, 2026.
+	// Action Deprecated. Use `outcome_side` (or `book_side`) instead. See [Order direction](/getting_started/order_direction). This field will not be removed before May 28, 2026.
 	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	Action FillAction `json:"action,omitempty"`
 
@@ -3371,7 +3384,7 @@ type Fill struct {
 	// OutcomeSide Outcome side.
 	OutcomeSide OutcomeSide `json:"outcome_side"`
 
-	// Side Deprecated. Use `outcome_side` (or `book_side`) instead. See [Order direction](/getting_started/order_direction). This field will not be removed before May 14, 2026.
+	// Side Deprecated. Use `outcome_side` (or `book_side`) instead. See [Order direction](/getting_started/order_direction). This field will not be removed before May 28, 2026.
 	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	Side FillSide `json:"side,omitempty"`
 
@@ -3393,12 +3406,12 @@ type Fill struct {
 	YesPriceDollars FixedPointDollars `json:"yes_price_dollars"`
 }
 
-// FillAction Deprecated. Use `outcome_side` (or `book_side`) instead. See [Order direction](/getting_started/order_direction). This field will not be removed before May 14, 2026.
+// FillAction Deprecated. Use `outcome_side` (or `book_side`) instead. See [Order direction](/getting_started/order_direction). This field will not be removed before May 28, 2026.
 //
 // Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type FillAction string
 
-// FillSide Deprecated. Use `outcome_side` (or `book_side`) instead. See [Order direction](/getting_started/order_direction). This field will not be removed before May 14, 2026.
+// FillSide Deprecated. Use `outcome_side` (or `book_side`) instead. See [Order direction](/getting_started/order_direction). This field will not be removed before May 28, 2026.
 //
 // Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type FillSide string
@@ -3552,7 +3565,7 @@ type ForecastPercentilesPoint struct {
 
 // GenerateApiKeyRequest defines model for GenerateApiKeyRequest.
 type GenerateApiKeyRequest struct {
-	// FcmSubtraderId FCM members only. If set, binds the API key to a single FCM subtrader that you own, spelled {your_user_id}_{suffix} with a suffix of 1-16 case-sensitive ASCII alphanumeric characters. The subtrader must already exist. A bound key is the institution's trading credential for that subtrader - FIX order-entry and market-data sessions, plus margin WebSocket sessions scoped to the subtrader's own data - and is denied on every REST endpoint, including key management. Mutually exclusive with subaccount.
+	// FcmSubtraderId FCM members only. If set, binds the API key to a single FCM subtrader that you own, spelled {your_user_id}_{suffix} with a suffix of 1-16 case-sensitive ASCII alphanumeric characters. The subtrader must already exist. A bound key is the institution's trading credential for that subtrader - FIX order-entry and market-data sessions, plus margin WebSocket sessions scoped to the subtrader's own data. On REST it can only read its own subtrader's data through `GET /fcm/orders`, `GET /fcm/positions`, `GET /fcm/subtraders/event_contract_daily_cap` and the Perps `GET /margin/fcm/subtraders/risk_controls`; every other authenticated endpoint, including key management, is denied. Mutually exclusive with subaccount.
 	FcmSubtraderId *string `json:"fcm_subtrader_id,omitempty"`
 
 	// KeyType Signature algorithm of an API key pair. `rsa` - 2048-bit RSA; requests are signed with RSA-PSS SHA-256. `ed25519` - Ed25519 (RFC 8032) signatures over the same pre-sign text, with lower client-side signing cost. Defaults to `rsa` when omitted from a generate request, for compatibility with existing clients.
@@ -3724,7 +3737,7 @@ type GetDlpProgramsResponse struct {
 
 // GetEventCandlesticksResponse defines model for GetEventCandlesticksResponse.
 type GetEventCandlesticksResponse struct {
-	// AdjustedEndTs Adjusted end timestamp if the requested candlesticks would be larger than maxAggregateCandidates.
+	// AdjustedEndTs End timestamp (Unix seconds) of the range the response covers. Equal to the requested `end_ts` unless the request spans more than 5,000 candlestick periods in total across the event's markets, in which case it is earlier.
 	AdjustedEndTs int64 `json:"adjusted_end_ts"`
 
 	// MarketCandlesticks Array of market candlestick arrays, one for each market in the event.
@@ -3777,7 +3790,8 @@ type GetEventMetadataResponse struct {
 type GetEventResponse struct {
 	Event EventData `json:"event"`
 
-	// Markets Data for the markets in this event. This field is deprecated in favour of the "markets" field inside the event. Which will be filled with the same value if you use the query parameter "with_nested_markets=true".
+	// Markets Data for the markets in this event. This field is deprecated in favour of the "markets" field inside the event. Which will be filled with the same value if you use the query parameter "with_nested_markets=true"; this top-level field is then an empty array.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	Markets []Market `json:"markets"`
 }
 
@@ -3896,7 +3910,7 @@ type GetGameStatsResponse struct {
 
 // GetHistoricalCutoffResponse defines model for GetHistoricalCutoffResponse.
 type GetHistoricalCutoffResponse struct {
-	// MarketPositionsLastUpdatedTs Cutoff based on **position last-update time**. Settled positions archived from the live data set before this timestamp are served through the historical section of position reads.
+	// MarketPositionsLastUpdatedTs Backfill horizon based on **position last-update time**, not a guaranteed archive-visibility boundary. A settled position appears in `GET /historical/positions` only after its event completes the live-to-historical handoff; until then it remains available via `GET /portfolio/positions?settlement_status=settled`.
 	MarketPositionsLastUpdatedTs *time.Time `json:"market_positions_last_updated_ts,omitempty"`
 
 	// MarketSettledTs Cutoff based on **market settlement time**. Markets and their candlesticks that settled before this timestamp must be accessed via `GET /historical/markets` and `GET /historical/markets/{ticker}/candlesticks`.
@@ -3905,7 +3919,7 @@ type GetHistoricalCutoffResponse struct {
 	// OrdersUpdatedTs Cutoff based on **order cancellation or execution time**. Orders canceled or fully executed before this timestamp must be accessed via `GET /historical/orders`. Resting (active) orders are always available in `GET /portfolio/orders`.
 	OrdersUpdatedTs time.Time `json:"orders_updated_ts"`
 
-	// TradesCreatedTs Cutoff based on **trade fill time**. Fills that occurred before this timestamp must be accessed via `GET /historical/fills`.
+	// TradesCreatedTs Cutoff based on **trade fill time**. Trades that occurred before this timestamp must be accessed via `GET /historical/trades`, and your fills via `GET /historical/fills`.
 	TradesCreatedTs time.Time `json:"trades_created_ts"`
 }
 
@@ -3913,7 +3927,7 @@ type GetHistoricalCutoffResponse struct {
 type GetIncentiveProgramsResponse struct {
 	IncentivePrograms []IncentiveProgram `json:"incentive_programs"`
 
-	// NextCursor Cursor for pagination to get the next page of results
+	// NextCursor Cursor for pagination to get the next page of results. Pass it as `cursor`. Empty when there are no more results.
 	NextCursor *string `json:"next_cursor,omitempty"`
 }
 
@@ -3991,7 +4005,7 @@ type GetMilestoneResponse struct {
 
 // GetMilestonesResponse defines model for GetMilestonesResponse.
 type GetMilestonesResponse struct {
-	// Cursor Cursor for pagination.
+	// Cursor Cursor for pagination. Pass it as `cursor` to get the next page. Empty when there are no more results.
 	Cursor *string `json:"cursor,omitempty"`
 
 	// Milestones List of milestones.
@@ -4029,10 +4043,10 @@ type GetOrderGroupResponse struct {
 	ContractsLimitFp FixedPointCount `json:"contracts_limit_fp,omitempty"`
 	ExchangeIndex    ExchangeIndex   `json:"exchange_index"`
 
-	// IsAutoCancelEnabled Whether auto-cancel is enabled for this order group
+	// IsAutoCancelEnabled Whether the order group is currently triggered. `true` after the group's limit is exceeded or it is triggered manually, in which case new orders in the group are rejected; `false` when the group is active, including after a reset.
 	IsAutoCancelEnabled bool `json:"is_auto_cancel_enabled"`
 
-	// Orders List of order IDs that belong to this order group
+	// Orders List of IDs of the resting orders that belong to this order group
 	Orders []string `json:"orders"`
 }
 
@@ -4186,7 +4200,7 @@ type GetStructuredTargetResponse struct {
 
 // GetStructuredTargetsResponse defines model for GetStructuredTargetsResponse.
 type GetStructuredTargetsResponse struct {
-	// Cursor Pagination cursor for the next page. Empty if there are no more results.
+	// Cursor Pagination cursor for the next page. Omitted when there are no more results.
 	Cursor            *string             `json:"cursor,omitempty"`
 	StructuredTargets *[]StructuredTarget `json:"structured_targets,omitempty"`
 }
@@ -4442,7 +4456,7 @@ type IntraExchangeInstanceTransfer struct {
 
 // IntraExchangeInstanceTransferRequest defines model for IntraExchangeInstanceTransferRequest.
 type IntraExchangeInstanceTransferRequest struct {
-	// Amount The amount to transfer in centicents
+	// Amount The amount to transfer in centicents (1/100 of a cent, so 10000 is $1.00). Must be positive. Transfer reads return `amount` as a fixed-point dollar string instead.
 	Amount int64 `json:"amount"`
 
 	// ClientTransferId Client ID for duplicate prevention. Reuse only to retry the same request: if a transfer from the same source exchange instance and shard was already accepted with this ID, the request returns 409 and creates no new transfer. The returned transfer_id is always generated by Kalshi.
@@ -4533,9 +4547,6 @@ type Market struct {
 
 	// FloorStrike Minimum expiration value that leads to a YES settlement
 	FloorStrike *float64 `json:"floor_strike,omitempty"`
-
-	// FunctionalStrike Mapping from expiration values to settlement values
-	FunctionalStrike *string `json:"functional_strike,omitempty"`
 
 	// IsProvisional If true, the market may be removed after determination if there is no activity on it
 	IsProvisional bool `json:"is_provisional,omitempty"`
@@ -4631,7 +4642,7 @@ type Market struct {
 	// Example: 0.5600
 	SettlementValueDollars *FixedPointDollars `json:"settlement_value_dollars,omitempty"`
 
-	// Status The current status of the market in its lifecycle.
+	// Status The current status of the market in its lifecycle. See [Market Lifecycle](https://docs.kalshi.com/getting_started/market_lifecycle) for what each status means and how the `status` filter values of `GET /markets` map to these values.
 	Status MarketStatus `json:"status"`
 
 	// StrikeType Strike type defines how the market strike is defined and evaluated
@@ -4688,7 +4699,7 @@ type MarketResult string
 // MarketSettlementBoundsType Which settlement bounds apply to this market. default means the market has no settlement bounds
 type MarketSettlementBoundsType string
 
-// MarketStatus The current status of the market in its lifecycle.
+// MarketStatus The current status of the market in its lifecycle. See [Market Lifecycle](https://docs.kalshi.com/getting_started/market_lifecycle) for what each status means and how the `status` filter values of `GET /markets` map to these values.
 type MarketStatus string
 
 // MarketStrikeType Strike type defines how the market strike is defined and evaluated
@@ -4818,7 +4829,7 @@ type Milestone struct {
 	// Id Unique identifier for the milestone.
 	Id string `json:"id"`
 
-	// LastUpdatedTs Last time this structured target was updated.
+	// LastUpdatedTs Last time this milestone was updated.
 	LastUpdatedTs time.Time `json:"last_updated_ts"`
 
 	// NotificationMessage Notification message for the milestone.
@@ -4854,6 +4865,7 @@ type MultivariateEventCollection struct {
 	AllowedLegMisses *int `json:"allowed_leg_misses,omitempty"`
 
 	// AssociatedEventTickers [DEPRECATED - Use associated_events instead] A list of events associated with the collection. Markets in these events can be passed as inputs to the Create endpoint.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	AssociatedEventTickers []string `json:"associated_event_tickers"`
 
 	// AssociatedEvents List of events with their individual configuration.
@@ -4874,14 +4886,16 @@ type MultivariateEventCollection struct {
 	// FunctionalDescription A functional description of the collection describing how inputs affect the output.
 	FunctionalDescription string `json:"functional_description"`
 
-	// IsAllYes [DEPRECATED - Use associated_events instead] Whether the collection requires that only the market side of 'yes' may be used.
+	// IsAllYes [DEPRECATED - Use associated_events instead] Legacy field. Always false; read each event's is_yes_only in associated_events.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	IsAllYes bool `json:"is_all_yes"`
 
 	// IsOrdered Legacy field. Always false.
 	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	IsOrdered bool `json:"is_ordered"`
 
-	// IsSingleMarketPerEvent [DEPRECATED - Use associated_events instead] Whether the collection accepts multiple markets from the same event passed into Create.
+	// IsSingleMarketPerEvent [DEPRECATED - Use associated_events instead] Legacy field. Always false; read each event's size_min and size_max in associated_events.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	IsSingleMarketPerEvent bool `json:"is_single_market_per_event"`
 
 	// OpenDate The open date of the collection. Before this time, the collection cannot be interacted with.
@@ -4896,7 +4910,7 @@ type MultivariateEventCollection struct {
 	// SeriesTicker Series associated with the collection. Events produced in the collection will be associated with this series.
 	SeriesTicker string `json:"series_ticker"`
 
-	// SizeMax The maximum number of markets that must be passed into Create (inclusive).
+	// SizeMax The maximum number of markets that may be passed into Create (inclusive). 0 means no maximum.
 	SizeMax int32 `json:"size_max"`
 
 	// SizeMin The minimum number of markets that must be passed into Create (inclusive).
@@ -4925,14 +4939,14 @@ type MveSelectedLeg struct {
 
 // Order defines model for Order.
 type Order struct {
-	// Action Deprecated. Use `outcome_side` (or `book_side`) instead. See [Order direction](/getting_started/order_direction). This field will not be removed before May 14, 2026.
+	// Action Deprecated. Use `outcome_side` (or `book_side`) instead. See [Order direction](/getting_started/order_direction). This field will not be removed before May 28, 2026.
 	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	Action OrderAction `json:"action,omitempty"`
 
 	// BookSide Side of the book for an order or trade. For event markets, this refers to the YES leg only: `bid` means buy YES, `ask` means sell YES. (Selling YES is economically equivalent to buying NO at `1 - price`, but this endpoint quotes everything from the YES side.)
 	BookSide BookSide `json:"book_side"`
 
-	// CancelOrderOnPause If this flag is set to true, the order will be canceled if the order is open and trading on the exchange is paused for any reason.
+	// CancelOrderOnPause If this flag is set to true, the order will be canceled if the order is open and trading on the exchange is paused for any reason. Set on order creation; order reads do not currently return it.
 	CancelOrderOnPause *bool         `json:"cancel_order_on_pause,omitempty"`
 	ClientOrderId      string        `json:"client_order_id"`
 	CreatedTime        *time.Time    `json:"created_time"`
@@ -4975,7 +4989,7 @@ type Order struct {
 	//
 	// `outcome_side` describes directional exposure only; it does not change the order's price. An order at price `p` with `outcome_side=no` is matched by an order at the same price `p` with `outcome_side=yes` — both parties trade at the same price, just on opposite directions.
 	//
-	// `outcome_side` and `book_side` will become the canonical way to determine order direction. The legacy `action`, `side`, and `is_yes` fields will be deprecated in a future release — please migrate to these new fields.
+	// `outcome_side` and `book_side` are the canonical way to determine order direction. The legacy `action` and `side` fields are deprecated — please migrate to these fields.
 	OutcomeSide OrderOutcomeSide `json:"outcome_side"`
 
 	// RemainingCountFp Fixed-point contract count string (2 decimals, e.g., "10.00"; referred to as "fp" in field names). Requests accept 0-2 decimal places (e.g., "10", "10.0", "10.00"); responses always emit 2 decimals. Fractional contract values (e.g., "2.50") are supported; the minimum granularity is 0.01 contracts.
@@ -4986,7 +5000,7 @@ type Order struct {
 	// SelfTradePreventionType The self-trade prevention type for orders. `taker_at_cross` cancels the taker order when it would trade against another order from the same user; execution stops and any partial fills already matched are executed. `maker` cancels the resting maker order and continues matching.
 	SelfTradePreventionType *SelfTradePreventionType `json:"self_trade_prevention_type"`
 
-	// Side Deprecated. Use `outcome_side` (or `book_side`) instead. See [Order direction](/getting_started/order_direction). This field will not be removed before May 14, 2026.
+	// Side Deprecated. Use `outcome_side` (or `book_side`) instead. See [Order direction](/getting_started/order_direction). This field will not be removed before May 28, 2026.
 	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	Side OrderSide `json:"side,omitempty"`
 
@@ -5017,7 +5031,7 @@ type Order struct {
 	YesPriceDollars FixedPointDollars `json:"yes_price_dollars"`
 }
 
-// OrderAction Deprecated. Use `outcome_side` (or `book_side`) instead. See [Order direction](/getting_started/order_direction). This field will not be removed before May 14, 2026.
+// OrderAction Deprecated. Use `outcome_side` (or `book_side`) instead. See [Order direction](/getting_started/order_direction). This field will not be removed before May 28, 2026.
 //
 // Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type OrderAction string
@@ -5026,10 +5040,10 @@ type OrderAction string
 //
 // `outcome_side` describes directional exposure only; it does not change the order's price. An order at price `p` with `outcome_side=no` is matched by an order at the same price `p` with `outcome_side=yes` — both parties trade at the same price, just on opposite directions.
 //
-// `outcome_side` and `book_side` will become the canonical way to determine order direction. The legacy `action`, `side`, and `is_yes` fields will be deprecated in a future release — please migrate to these new fields.
+// `outcome_side` and `book_side` are the canonical way to determine order direction. The legacy `action` and `side` fields are deprecated — please migrate to these fields.
 type OrderOutcomeSide string
 
-// OrderSide Deprecated. Use `outcome_side` (or `book_side`) instead. See [Order direction](/getting_started/order_direction). This field will not be removed before May 14, 2026.
+// OrderSide Deprecated. Use `outcome_side` (or `book_side`) instead. See [Order direction](/getting_started/order_direction). This field will not be removed before May 28, 2026.
 //
 // Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type OrderSide string
@@ -5048,7 +5062,7 @@ type OrderGroup struct {
 	// Id Unique identifier for the order group
 	Id string `json:"id"`
 
-	// IsAutoCancelEnabled Whether auto-cancel is enabled for this order group
+	// IsAutoCancelEnabled Whether the order group is currently triggered. `true` after the group's limit is exceeded or it is triggered manually, in which case new orders in the group are rejected; `false` when the group is active, including after a reset.
 	IsAutoCancelEnabled bool `json:"is_auto_cancel_enabled"`
 }
 
@@ -5192,7 +5206,7 @@ type ProposeBlockTradeRequest struct {
 	// BuyerUserId User ID of the buyer
 	BuyerUserId string `json:"buyer_user_id" validate:"required"`
 
-	// Centicount Number of contracts in centicounts
+	// Centicount Number of contracts in centicounts, hundredths of a contract (2500000 is 25,000 contracts)
 	Centicount int64 `json:"centicount" validate:"required,gt=0"`
 
 	// ExpirationTs Expiration time of the proposal
@@ -5204,7 +5218,7 @@ type ProposeBlockTradeRequest struct {
 	// MarketTicker The ticker of the market for this block trade
 	MarketTicker string `json:"market_ticker" validate:"required"`
 
-	// PriceCentiCents Price in centi-cents
+	// PriceCentiCents Price per contract in centi-cents, hundredths of a cent (5000 is $0.50). Must be on the market's price grid.
 	PriceCentiCents int64 `json:"price_centi_cents" validate:"required,gt=0"`
 
 	// SellerSubaccount User-managed subaccount number of the seller (0 for primary, 1-63 for numbered subaccounts). Provide either this or seller_subtrader_id, not both.
@@ -5234,7 +5248,7 @@ type Quote struct {
 	// AcceptedTs Timestamp when the quote was accepted
 	AcceptedTs *time.Time `json:"accepted_ts,omitempty"`
 
-	// CancellationReason Reason for quote cancellation if cancelled
+	// CancellationReason Reason for quote cancellation if cancelled (visible when the caller is the quote creator)
 	CancellationReason string `json:"cancellation_reason,omitempty"`
 
 	// CancelledTs Timestamp when the quote was cancelled
@@ -5254,7 +5268,7 @@ type Quote struct {
 	// CreatorId Public communications ID of the quote creator
 	CreatorId string `json:"creator_id"`
 
-	// CreatorOrderId Order ID for the quote creator (private field)
+	// CreatorOrderId Order ID for the quote creator (visible when the caller is the quote creator)
 	CreatorOrderId string `json:"creator_order_id,omitempty"`
 
 	// CreatorSubaccount Subaccount number of the quote creator (visible when the caller is the quote creator)
@@ -5285,13 +5299,13 @@ type Quote struct {
 	// PostOnly Whether the quote creator's order is post-only (visible when the caller is the quote creator)
 	PostOnly *bool `json:"post_only,omitempty"`
 
-	// RestRemainder Whether to rest the remainder of the quote after execution
+	// RestRemainder Whether to rest the remainder of the quote after execution (visible when the caller is the quote creator)
 	RestRemainder *bool `json:"rest_remainder,omitempty"`
 
 	// RfqCreatorId Public communications ID of the RFQ creator (pseudonymous). When obscure_creator_id is enabled, other users receive the shared placeholder "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" (SHA-256 of empty input). The creator sees their normal ID. After this quote executes successfully, its counterparty sees the normal public communications ID.
 	RfqCreatorId string `json:"rfq_creator_id"`
 
-	// RfqCreatorOrderId Order ID for the RFQ creator (private field)
+	// RfqCreatorOrderId Order ID for the RFQ creator (visible when the caller is the RFQ creator)
 	RfqCreatorOrderId string `json:"rfq_creator_order_id,omitempty"`
 
 	// RfqCreatorSubaccount Subaccount number of the RFQ creator (visible when the caller is the RFQ creator)
@@ -5351,10 +5365,10 @@ type RFQ struct {
 	// AllowedLegMisses For an RFQ on a combo (`mve_collection_ticker` is set), the number of selected legs that may lose while the combo still pays Yes. `0` is a standard combo, in which every selected leg must win. With `1`, a combo of N legs pays Yes when at least N-1 legs win. The value is a property of the collection and never changes. Present on every combo RFQ and omitted otherwise, except for a combo whose collection no longer exists: its rule is unknown, the field is omitted, and quotes on it are refused. Price a combo from this value, not from the collection ticker's name, and do not treat a combo without it as standard.
 	AllowedLegMisses *int `json:"allowed_leg_misses,omitempty"`
 
-	// CancellationReason Reason for RFQ cancellation if cancelled
+	// CancellationReason Reason for RFQ cancellation if cancelled (visible when the caller is the RFQ creator)
 	CancellationReason string `json:"cancellation_reason,omitempty"`
 
-	// CancelledTs Timestamp when the RFQ was cancelled
+	// CancelledTs Timestamp when the RFQ was cancelled (visible when the caller is the RFQ creator)
 	CancelledTs *time.Time `json:"cancelled_ts,omitempty"`
 
 	// ContractsFp Fixed-point contract count string (2 decimals, e.g., "10.00"; referred to as "fp" in field names). Requests accept 0-2 decimal places (e.g., "10", "10.0", "10.00"); responses always emit 2 decimals. Fractional contract values (e.g., "2.50") are supported; the minimum granularity is 0.01 contracts.
@@ -5386,7 +5400,7 @@ type RFQ struct {
 	// MveSelectedLegs Selected legs for the MVE collection
 	MveSelectedLegs []MveSelectedLeg `json:"mve_selected_legs,omitempty"`
 
-	// RestRemainder Whether to rest the remainder of the RFQ after execution
+	// RestRemainder Whether to rest the remainder of the RFQ after execution (visible when the caller is the RFQ creator)
 	RestRemainder *bool `json:"rest_remainder,omitempty"`
 
 	// RfqBatchId Identifier of the RFQ batch this RFQ is a child of. Omitted for an RFQ outside a batch. A child can be quoted like a single RFQ, with the differences described in [Request for Quote](/getting_started/rfqs#rfq-batch-children).
@@ -5403,7 +5417,7 @@ type RFQ struct {
 	// TargetCostExcludesFees True when the target cost is principal-only and quote sizes are computed without reserving taker fees (fees are charged on top).
 	TargetCostExcludesFees bool `json:"target_cost_excludes_fees,omitempty"`
 
-	// UpdatedTs Timestamp when the RFQ was last updated
+	// UpdatedTs Timestamp when the RFQ was last updated (visible when the caller is the RFQ creator)
 	UpdatedTs *time.Time `json:"updated_ts,omitempty"`
 }
 
@@ -5934,10 +5948,10 @@ type Trade struct {
 	//
 	// `taker_outcome_side` describes directional exposure only; it does not change the trade's price. A trade at price `p` with `taker_outcome_side=no` is matched against the maker at the same price `p` with the opposite direction — both parties trade at the same price.
 	//
-	// `taker_outcome_side` and `taker_book_side` will become the canonical way to determine trade direction. The legacy `taker_side` field will be deprecated in a future release — please migrate to these new fields.
+	// `taker_outcome_side` and `taker_book_side` are the canonical way to determine trade direction. The legacy `taker_side` field is deprecated — please migrate to these new fields.
 	TakerOutcomeSide TradeTakerOutcomeSide `json:"taker_outcome_side"`
 
-	// TakerSide Deprecated. Use `taker_outcome_side` (or `taker_book_side`) instead. See [Order direction](/getting_started/order_direction). This field will not be removed before May 14, 2026.
+	// TakerSide Deprecated. Use `taker_outcome_side` (or `taker_book_side`) instead. See [Order direction](/getting_started/order_direction). This field will not be removed before May 28, 2026.
 	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	TakerSide TradeTakerSide `json:"taker_side,omitempty"`
 
@@ -5957,10 +5971,10 @@ type Trade struct {
 //
 // `taker_outcome_side` describes directional exposure only; it does not change the trade's price. A trade at price `p` with `taker_outcome_side=no` is matched against the maker at the same price `p` with the opposite direction — both parties trade at the same price.
 //
-// `taker_outcome_side` and `taker_book_side` will become the canonical way to determine trade direction. The legacy `taker_side` field will be deprecated in a future release — please migrate to these new fields.
+// `taker_outcome_side` and `taker_book_side` are the canonical way to determine trade direction. The legacy `taker_side` field is deprecated — please migrate to these new fields.
 type TradeTakerOutcomeSide string
 
-// TradeTakerSide Deprecated. Use `taker_outcome_side` (or `taker_book_side`) instead. See [Order direction](/getting_started/order_direction). This field will not be removed before May 14, 2026.
+// TradeTakerSide Deprecated. Use `taker_outcome_side` (or `taker_book_side`) instead. See [Order direction](/getting_started/order_direction). This field will not be removed before May 28, 2026.
 //
 // Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type TradeTakerSide string
@@ -5981,7 +5995,7 @@ type UpdateFCMSubtraderBlockedCategoriesRequest struct {
 	// Blocked True adds the category to the blocked set; false removes it. Removing a category that is not blocked is a no-op.
 	Blocked bool `json:"blocked"`
 
-	// Category A single event category to add to or remove from the blocked set, 1-100 characters (e.g. "Politics").
+	// Category A single event category to add to or remove from the blocked set, 1-100 characters (e.g. "Politics"). Leading or trailing whitespace is rejected with 400.
 	Category string `json:"category"`
 
 	// SubtraderId The subtrader whose blocked categories should be updated. Must belong to the requesting FCM.
@@ -5996,7 +6010,7 @@ type UpdateFCMSubtraderBlockedCategoriesResponse struct {
 
 // UpdateOrderGroupLimitRequest defines model for UpdateOrderGroupLimitRequest.
 type UpdateOrderGroupLimitRequest struct {
-	// ContractsLimit New maximum number of contracts that can be matched within this group over a rolling 15-second window. Whole contracts only. Provide contracts_limit or contracts_limit_fp; if both provided they must match.
+	// ContractsLimit New contracts limit for this group over a rolling window. The group triggers when the contracts matched in the window exceed this number. Whole contracts only. Provide contracts_limit or contracts_limit_fp; if both provided they must match.
 	ContractsLimit int64 `json:"contracts_limit,omitempty" validate:"omitempty,gte=1"`
 
 	// ContractsLimitFp Fixed-point contract count string (2 decimals, e.g., "10.00"; referred to as "fp" in field names). Requests accept 0-2 decimal places (e.g., "10", "10.0", "10.00"); responses always emit 2 decimals. Fractional contract values (e.g., "2.50") are supported; the minimum granularity is 0.01 contracts.
@@ -6368,7 +6382,7 @@ type UnauthorizedError = ErrorResponse
 
 // GetApiKeysParams defines parameters for GetApiKeys.
 type GetApiKeysParams struct {
-	// FcmSubtraderId Return only API keys bound to this FCM subtrader. Spelled {your_user_id}_{suffix}; only FCM members hold bound keys. Omit to return every key.
+	// FcmSubtraderId Return only API keys bound to this FCM subtrader. Spelled {your_user_id}_{suffix}; only FCM members hold bound keys. An ID that is not one of your own subtraders in that form returns 400. Omit to return every key.
 	FcmSubtraderId *string `form:"fcm_subtrader_id,omitempty" json:"fcm_subtrader_id,omitempty"`
 }
 
@@ -6383,7 +6397,7 @@ type GetBlockTradeProposalsParams struct {
 	// Limit Parameter to specify the number of results per page. Defaults to 100.
 	Limit *int32 `form:"limit,omitempty" json:"limit,omitempty"`
 
-	// Status Filter block trade proposals by status
+	// Status Filter block trade proposals by status: pending, executed, cancelled or rejected
 	Status *string `form:"status,omitempty" json:"status,omitempty"`
 }
 
@@ -6392,16 +6406,16 @@ type GetQuotesParams struct {
 	// Cursor Pagination cursor. Use the cursor value returned from the previous response to get the next page of results. Leave empty for the first page.
 	Cursor CursorQuery `form:"cursor,omitempty" json:"cursor,omitempty"`
 
-	// MinTs Restricts the response to quotes last updated after a timestamp, formatted as a Unix Timestamp
+	// MinTs Restricts the response to quotes last updated at or after a timestamp, formatted as a Unix Timestamp
 	MinTs *int64 `form:"min_ts,omitempty" json:"min_ts,omitempty"`
 
-	// MaxTs Restricts the response to quotes last updated before a timestamp, formatted as a Unix Timestamp
+	// MaxTs Restricts the response to quotes last updated at or before a timestamp, formatted as a Unix Timestamp
 	MaxTs *int64 `form:"max_ts,omitempty" json:"max_ts,omitempty"`
 
 	// Limit Parameter to specify the number of results per page. Defaults to 500.
 	Limit *int32 `form:"limit,omitempty" json:"limit,omitempty"`
 
-	// Status Filter quotes by status
+	// Status Filter quotes by status: open, accepted, confirmed, executed or cancelled
 	Status string `form:"status,omitempty" json:"status,omitempty"`
 
 	// QuoteCreatorUserId Filter quotes by quote creator user ID
@@ -6430,7 +6444,7 @@ type GetRFQBatchesParams struct {
 	// Cursor Pagination cursor. Use the cursor value returned from the previous response to get the next page of results. Leave empty for the first page.
 	Cursor CursorQuery `form:"cursor,omitempty" json:"cursor,omitempty"`
 
-	// Subaccount Subaccount number (0 for primary, 1-63 for subaccounts). If omitted, defaults to all subaccounts.
+	// Subaccount Subaccount number (0 for primary, 1-63 for subaccounts). If omitted, defaults to all subaccounts. Subaccount-restricted API keys can pass only their locked subaccount; on portfolio and historical endpoints, omitting it scopes the request to that subaccount.
 	Subaccount *SubaccountQuery `form:"subaccount,omitempty" json:"subaccount,omitempty"`
 
 	// Limit Maximum number of batches per page. Defaults to 20. A page also stops before its child RFQs would exceed 100.
@@ -6452,16 +6466,16 @@ type GetRFQsParams struct {
 	// MarketTicker Filter by market ticker
 	MarketTicker MarketTickerQuery `form:"market_ticker,omitempty" json:"market_ticker,omitempty"`
 
-	// Subaccount Subaccount number (0 for primary, 1-63 for subaccounts). If omitted, defaults to all subaccounts.
+	// Subaccount Subaccount number (0 for primary, 1-63 for subaccounts). If omitted, defaults to all subaccounts. Subaccount-restricted API keys can pass only their locked subaccount; on portfolio and historical endpoints, omitting it scopes the request to that subaccount.
 	Subaccount *SubaccountQuery `form:"subaccount,omitempty" json:"subaccount,omitempty"`
 
 	// Limit Parameter to specify the number of results per page. Defaults to 100.
 	Limit *int32 `form:"limit,omitempty" json:"limit,omitempty"`
 
-	// Status Filter RFQs by status
+	// Status Filter RFQs by status: open or closed
 	Status *string `form:"status,omitempty" json:"status,omitempty"`
 
-	// CreatorUserId Filter RFQs by creator user UUID. Use user_filter=self for the authenticated user.
+	// CreatorUserId Filter RFQs by creator user UUID. Only your own user ID is accepted; any other returns HTTP 403. Use user_filter=self for the authenticated user.
 	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	CreatorUserId *string    `form:"creator_user_id,omitempty" json:"creator_user_id,omitempty"`
 	UserFilter    UserFilter `form:"user_filter,omitempty" json:"user_filter,omitempty" validate:"omitempty,oneof=self"`
@@ -6532,6 +6546,7 @@ type GetEventsParamsStatus string
 
 // GetEventFeeChangesParams defines parameters for GetEventFeeChanges.
 type GetEventFeeChangesParams struct {
+	// EventTicker Only return fee changes for this event. Omit to return fee changes for all events.
 	EventTicker string `form:"event_ticker,omitempty" json:"event_ticker,omitempty"`
 
 	// Limit Number of results per page. Defaults to 100.
@@ -6573,10 +6588,10 @@ type GetEventParams struct {
 
 // GetFCMFillsParams defines parameters for GetFCMFills.
 type GetFCMFillsParams struct {
-	// MinTs Filter items after this Unix timestamp
+	// MinTs Filter items at or after this Unix timestamp
 	MinTs *MinTsQuery `form:"min_ts,omitempty" json:"min_ts,omitempty"`
 
-	// MaxTs Filter items before this Unix timestamp
+	// MaxTs Filter items at or before this Unix timestamp. Get Credit History is the exception; it returns only items before this timestamp.
 	MaxTs *MaxTsQuery `form:"max_ts,omitempty" json:"max_ts,omitempty"`
 
 	// Cursor Pagination cursor. Use the cursor value returned from the previous response to get the next page of results. Leave empty for the first page.
@@ -6600,10 +6615,10 @@ type GetFCMOrdersParams struct {
 	// Ticker Filter by market ticker
 	Ticker TickerQuery `form:"ticker,omitempty" json:"ticker,omitempty"`
 
-	// MinTs Restricts the response to orders after a timestamp, formatted as a Unix Timestamp
+	// MinTs Restricts the response to orders created at or after a timestamp, formatted as a Unix Timestamp
 	MinTs *int64 `form:"min_ts,omitempty" json:"min_ts,omitempty"`
 
-	// MaxTs Restricts the response to orders before a timestamp, formatted as a Unix Timestamp
+	// MaxTs Restricts the response to orders created at or before a timestamp, formatted as a Unix Timestamp
 	MaxTs *int64 `form:"max_ts,omitempty" json:"max_ts,omitempty"`
 
 	// Status Restricts the response to orders that have a certain status
@@ -6627,7 +6642,7 @@ type GetFCMPositionsParams struct {
 	// EventTicker Event ticker of desired positions
 	EventTicker string `form:"event_ticker,omitempty" json:"event_ticker,omitempty"`
 
-	// CountFilter Restricts the positions to those with any of following fields with non-zero values, as a comma separated list
+	// CountFilter Comma-separated filters combined with OR: `position` (non-zero net contracts), `total_traded` (any contracts traded, including fully exited positions). Any other value returns 400. Omit for no count filter.
 	CountFilter *string `form:"count_filter,omitempty" json:"count_filter,omitempty"`
 
 	// SettlementStatus Settlement status of the markets to return. Defaults to unsettled
@@ -6678,10 +6693,10 @@ type GetFillsHistoricalParams struct {
 	// Ticker Filter by market ticker. Accepts a comma-separated list of up to 100 market tickers.
 	Ticker string `form:"ticker,omitempty" json:"ticker,omitempty"`
 
-	// MinTs Filter items after this Unix timestamp
+	// MinTs Filter items at or after this Unix timestamp
 	MinTs *MinTsQuery `form:"min_ts,omitempty" json:"min_ts,omitempty"`
 
-	// MaxTs Filter items before this Unix timestamp
+	// MaxTs Filter items at or before this Unix timestamp. Get Credit History is the exception; it returns only items before this timestamp.
 	MaxTs *MaxTsQuery `form:"max_ts,omitempty" json:"max_ts,omitempty"`
 
 	// Limit Number of results per page. Defaults to 100.
@@ -6690,7 +6705,7 @@ type GetFillsHistoricalParams struct {
 	// Cursor Pagination cursor. Use the cursor value returned from the previous response to get the next page of results. Leave empty for the first page.
 	Cursor CursorQuery `form:"cursor,omitempty" json:"cursor,omitempty"`
 
-	// Subaccount Subaccount number (0 for primary, 1-63 for subaccounts). If omitted, defaults to all subaccounts.
+	// Subaccount Subaccount number (0 for primary, 1-63 for subaccounts). If omitted, defaults to all subaccounts. Subaccount-restricted API keys can pass only their locked subaccount; on portfolio and historical endpoints, omitting it scopes the request to that subaccount.
 	Subaccount *SubaccountQuery `form:"subaccount,omitempty" json:"subaccount,omitempty"`
 }
 
@@ -6738,10 +6753,10 @@ type GetHistoricalOrdersParams struct {
 	// Ticker Filter by market ticker
 	Ticker TickerQuery `form:"ticker,omitempty" json:"ticker,omitempty"`
 
-	// MinTs Filter items after this Unix timestamp
+	// MinTs Filter items at or after this Unix timestamp
 	MinTs *MinTsQuery `form:"min_ts,omitempty" json:"min_ts,omitempty"`
 
-	// MaxTs Filter items before this Unix timestamp
+	// MaxTs Filter items at or before this Unix timestamp. Get Credit History is the exception; it returns only items before this timestamp.
 	MaxTs *MaxTsQuery `form:"max_ts,omitempty" json:"max_ts,omitempty"`
 
 	// Limit Number of results per page. Defaults to 100.
@@ -6750,7 +6765,7 @@ type GetHistoricalOrdersParams struct {
 	// Cursor Pagination cursor. Use the cursor value returned from the previous response to get the next page of results. Leave empty for the first page.
 	Cursor CursorQuery `form:"cursor,omitempty" json:"cursor,omitempty"`
 
-	// Subaccount Subaccount number (0 for primary, 1-63 for subaccounts). If omitted, defaults to all subaccounts.
+	// Subaccount Subaccount number (0 for primary, 1-63 for subaccounts). If omitted, defaults to all subaccounts. Subaccount-restricted API keys can pass only their locked subaccount; on portfolio and historical endpoints, omitting it scopes the request to that subaccount.
 	Subaccount *SubaccountQuery `form:"subaccount,omitempty" json:"subaccount,omitempty"`
 }
 
@@ -6777,10 +6792,10 @@ type GetTradesHistoricalParams struct {
 	// Ticker Filter by market ticker
 	Ticker TickerQuery `form:"ticker,omitempty" json:"ticker,omitempty"`
 
-	// MinTs Filter items after this Unix timestamp
+	// MinTs Filter items at or after this Unix timestamp
 	MinTs *MinTsQuery `form:"min_ts,omitempty" json:"min_ts,omitempty"`
 
-	// MaxTs Filter items before this Unix timestamp
+	// MaxTs Filter items at or before this Unix timestamp. Get Credit History is the exception; it returns only items before this timestamp.
 	MaxTs *MaxTsQuery `form:"max_ts,omitempty" json:"max_ts,omitempty"`
 
 	// Limit Number of results per page. Defaults to 100. Maximum value is 1000.
@@ -6879,10 +6894,10 @@ type GetMarketsParams struct {
 	// SeriesTicker Filter by series ticker
 	SeriesTicker SeriesTickerQuery `form:"series_ticker,omitempty" json:"series_ticker,omitempty"`
 
-	// MinCreatedTs Filter items that created after this Unix timestamp
+	// MinCreatedTs Return markets created at or after this Unix timestamp (in seconds).
 	MinCreatedTs *MinCreatedTsQuery `form:"min_created_ts,omitempty" json:"min_created_ts,omitempty"`
 
-	// MaxCreatedTs Filter items that created before this Unix timestamp
+	// MaxCreatedTs Return markets created at or before this Unix timestamp (in seconds).
 	MaxCreatedTs *MaxCreatedTsQuery `form:"max_created_ts,omitempty" json:"max_created_ts,omitempty"`
 
 	// MinUpdatedTs Return markets with metadata updated later than this Unix timestamp (in seconds). Tracks non-trading changes only. May be combined with max_updated_ts and mve_filter=exclude. May also be combined with series_ticker, which requires mve_filter=exclude. Incompatible with other filters.
@@ -6891,19 +6906,19 @@ type GetMarketsParams struct {
 	// MaxUpdatedTs Return markets with metadata updated at or before this Unix timestamp (in seconds). Tracks non-trading changes only. May be combined with min_updated_ts and mve_filter=exclude. May also be combined with series_ticker, which requires mve_filter=exclude. Incompatible with other filters.
 	MaxUpdatedTs *MaxUpdatedTsQuery `form:"max_updated_ts,omitempty" json:"max_updated_ts,omitempty"`
 
-	// MaxCloseTs Filter items that close before this Unix timestamp
+	// MaxCloseTs Return markets whose close time is at or before this Unix timestamp (in seconds).
 	MaxCloseTs *MaxCloseTsQuery `form:"max_close_ts,omitempty" json:"max_close_ts,omitempty"`
 
-	// MinCloseTs Filter items that close after this Unix timestamp
+	// MinCloseTs Return markets whose close time is at or after this Unix timestamp (in seconds).
 	MinCloseTs *MinCloseTsQuery `form:"min_close_ts,omitempty" json:"min_close_ts,omitempty"`
 
-	// MinSettledTs Filter items that settled after this Unix timestamp
+	// MinSettledTs Return markets settled at or after this Unix timestamp (in seconds).
 	MinSettledTs *MinSettledTsQuery `form:"min_settled_ts,omitempty" json:"min_settled_ts,omitempty"`
 
-	// MaxSettledTs Filter items that settled before this Unix timestamp
+	// MaxSettledTs Return markets settled at or before this Unix timestamp (in seconds).
 	MaxSettledTs *MaxSettledTsQuery `form:"max_settled_ts,omitempty" json:"max_settled_ts,omitempty"`
 
-	// Status Filter by market status. Leave empty to return markets with any status.
+	// Status Filter by market status. Leave empty to return markets with any status. These filter values differ from the values of a market's `status` field. `unopened` matches `initialized` markets whose open time has not passed, `open` matches `active`, `paused` matches `inactive`, `closed` matches markets past their close time that are not `finalized`, and `settled` matches `finalized`. The filter tests each market's stored status, while the `status` field in the response also accounts for the open and close times at the moment of the read, so the two can disagree. A market stored as `active` that has passed its close time matches both `open` and `closed` and is returned with `status` `closed`.
 	Status *GetMarketsParamsStatus `form:"status,omitempty" json:"status,omitempty"`
 
 	// Tickers Filter by specific market tickers. Comma-separated list of market tickers to retrieve.
@@ -6930,7 +6945,7 @@ type BatchGetMarketCandlesticksParams struct {
 	// EndTs End timestamp in Unix seconds
 	EndTs int64 `form:"end_ts" json:"end_ts"`
 
-	// PeriodInterval Candlestick period interval in minutes
+	// PeriodInterval Candlestick period interval in minutes. Use 1 (1 minute), 60 (1 hour), or 1440 (1 day). Any other positive value is not rejected and returns 1-day candlesticks.
 	PeriodInterval int32 `form:"period_interval" json:"period_interval"`
 
 	// IncludeLatestBeforeStart If true, prepends the latest candlestick available before the start_ts. This synthetic candlestick is created by:
@@ -6957,10 +6972,10 @@ type GetTradesParams struct {
 	// Ticker Filter by market ticker
 	Ticker TickerQuery `form:"ticker,omitempty" json:"ticker,omitempty"`
 
-	// MinTs Filter items after this Unix timestamp
+	// MinTs Filter items at or after this Unix timestamp
 	MinTs *MinTsQuery `form:"min_ts,omitempty" json:"min_ts,omitempty"`
 
-	// MaxTs Filter items before this Unix timestamp
+	// MaxTs Filter items at or before this Unix timestamp. Get Credit History is the exception; it returns only items before this timestamp.
 	MaxTs *MaxTsQuery `form:"max_ts,omitempty" json:"max_ts,omitempty"`
 
 	// IsBlockTrade Filter trades by whether they are block trades. Omit to return all trades. Set to `true` to return only block trades. Set to `false` to return only non-block trades.
@@ -6975,7 +6990,7 @@ type GetMarketOrderbookParams struct {
 
 // GetMilestonesParams defines parameters for GetMilestones.
 type GetMilestonesParams struct {
-	// Limit Number of milestones to return per page
+	// Limit Number of milestones to return per page. Values above 500 are treated as 500.
 	Limit int `form:"limit" json:"limit"`
 
 	// MinimumStartDate Minimum start date to filter milestones. Format RFC3339 timestamp
@@ -7005,7 +7020,7 @@ type GetMilestonesParams struct {
 
 // GetMultivariateEventCollectionsParams defines parameters for GetMultivariateEventCollections.
 type GetMultivariateEventCollectionsParams struct {
-	// Status Only return collections of a certain status. Can be unopened, open, or closed.
+	// Status Only return collections of a certain status. Can be unopened (open date in the future), open (between its open and close dates), or closed (close date passed).
 	Status *GetMultivariateEventCollectionsParamsStatus `form:"status,omitempty" json:"status,omitempty"`
 
 	// AssociatedEventTicker Only return collections associated with a particular event ticker.
@@ -7014,7 +7029,7 @@ type GetMultivariateEventCollectionsParams struct {
 	// SeriesTicker Only return collections with a particular series ticker.
 	SeriesTicker *string `form:"series_ticker,omitempty" json:"series_ticker,omitempty"`
 
-	// Limit Specify the maximum number of results.
+	// Limit Specify the maximum number of results per page. If omitted, all matching collections are returned in one response.
 	Limit *int32 `form:"limit,omitempty" json:"limit,omitempty"`
 
 	// Cursor The Cursor represents a pointer to the next page of records in the pagination. This optional parameter, when filled, should be filled with the cursor string returned in a previous request to this end-point.
@@ -7041,10 +7056,10 @@ type GetCreditHistoryParams struct {
 	// Cursor Pagination cursor. Use the cursor value returned from the previous response to get the next page of results. Leave empty for the first page.
 	Cursor CursorQuery `form:"cursor,omitempty" json:"cursor,omitempty"`
 
-	// MinTs Filter items after this Unix timestamp
+	// MinTs Filter items at or after this Unix timestamp
 	MinTs *MinTsQuery `form:"min_ts,omitempty" json:"min_ts,omitempty"`
 
-	// MaxTs Filter items before this Unix timestamp
+	// MaxTs Filter items at or before this Unix timestamp. Get Credit History is the exception; it returns only items before this timestamp.
 	MaxTs *MaxTsQuery `form:"max_ts,omitempty" json:"max_ts,omitempty"`
 }
 
@@ -7059,7 +7074,7 @@ type GetDepositsParams struct {
 
 // CancelAllOrdersParams defines parameters for CancelAllOrders.
 type CancelAllOrdersParams struct {
-	// Subaccount Subaccount number (0 for primary, 1-63 for subaccounts). If omitted, defaults to all subaccounts.
+	// Subaccount Subaccount number (0 for primary, 1-63 for subaccounts). If omitted, defaults to all subaccounts. Subaccount-restricted API keys can pass only their locked subaccount; on portfolio and historical endpoints, omitting it scopes the request to that subaccount.
 	Subaccount *SubaccountQuery `form:"subaccount,omitempty" json:"subaccount,omitempty"`
 }
 
@@ -7095,10 +7110,10 @@ type GetFillsParams struct {
 	// OrderId Filter by order ID
 	OrderId OrderIdQuery `form:"order_id,omitempty" json:"order_id,omitempty"`
 
-	// MinTs Filter items after this Unix timestamp
+	// MinTs Filter items at or after this Unix timestamp
 	MinTs *MinTsQuery `form:"min_ts,omitempty" json:"min_ts,omitempty"`
 
-	// MaxTs Filter items before this Unix timestamp
+	// MaxTs Filter items at or before this Unix timestamp. Get Credit History is the exception; it returns only items before this timestamp.
 	MaxTs *MaxTsQuery `form:"max_ts,omitempty" json:"max_ts,omitempty"`
 
 	// Limit Number of results per page. Defaults to 100.
@@ -7107,7 +7122,7 @@ type GetFillsParams struct {
 	// Cursor Pagination cursor. Use the cursor value returned from the previous response to get the next page of results. Leave empty for the first page.
 	Cursor CursorQuery `form:"cursor,omitempty" json:"cursor,omitempty"`
 
-	// Subaccount Subaccount number (0 for primary, 1-63 for subaccounts). If omitted, defaults to all subaccounts.
+	// Subaccount Subaccount number (0 for primary, 1-63 for subaccounts). If omitted, defaults to all subaccounts. Subaccount-restricted API keys can pass only their locked subaccount; on portfolio and historical endpoints, omitting it scopes the request to that subaccount.
 	Subaccount *SubaccountQuery `form:"subaccount,omitempty" json:"subaccount,omitempty"`
 
 	// ExchangeIndex Filter results by exchange shard. Omit to return results from all exchange shards.
@@ -7125,7 +7140,7 @@ type GetIntraExchangeInstanceTransfersParams struct {
 
 // GetOrderGroupsParams defines parameters for GetOrderGroups.
 type GetOrderGroupsParams struct {
-	// Subaccount Subaccount number (0 for primary, 1-63 for subaccounts). If omitted, defaults to all subaccounts.
+	// Subaccount Subaccount number (0 for primary, 1-63 for subaccounts). If omitted, defaults to all subaccounts. Subaccount-restricted API keys can pass only their locked subaccount; on portfolio and historical endpoints, omitting it scopes the request to that subaccount.
 	Subaccount *SubaccountQuery `form:"subaccount,omitempty" json:"subaccount,omitempty"`
 }
 
@@ -7140,7 +7155,7 @@ type DeleteOrderGroupParams struct {
 
 // GetOrderGroupParams defines parameters for GetOrderGroup.
 type GetOrderGroupParams struct {
-	// Subaccount Subaccount number (0 for primary, 1-63 for subaccounts). If omitted, defaults to all subaccounts.
+	// Subaccount Subaccount number (0 for primary, 1-63 for subaccounts). If omitted, defaults to all subaccounts. Subaccount-restricted API keys can pass only their locked subaccount; on portfolio and historical endpoints, omitting it scopes the request to that subaccount.
 	Subaccount *SubaccountQuery `form:"subaccount,omitempty" json:"subaccount,omitempty"`
 }
 
@@ -7176,16 +7191,16 @@ type GetOrdersParams struct {
 	// Ticker Filter by market ticker
 	Ticker TickerQuery `form:"ticker,omitempty" json:"ticker,omitempty"`
 
-	// EventTicker Event tickers to filter by, as a comma-separated list (maximum 100). Events with no markets return no orders.
+	// EventTicker Event tickers to filter by, as a comma-separated list (maximum 100). Cannot be combined with `ticker`. Events with no markets return no orders.
 	EventTicker MultipleEventTickerQuery `form:"event_ticker,omitempty" json:"event_ticker,omitempty"`
 
-	// MinTs Filter items after this Unix timestamp
+	// MinTs Filter items at or after this Unix timestamp
 	MinTs *MinTsQuery `form:"min_ts,omitempty" json:"min_ts,omitempty"`
 
-	// MaxTs Filter items before this Unix timestamp
+	// MaxTs Filter items at or before this Unix timestamp. Get Credit History is the exception; it returns only items before this timestamp.
 	MaxTs *MaxTsQuery `form:"max_ts,omitempty" json:"max_ts,omitempty"`
 
-	// Status Filter by status. Possible values depend on the endpoint.
+	// Status Filter by order status. The value is matched exactly against the order's status, which is `resting`, `canceled`, or `executed`. Any other value normally returns no orders.
 	Status *StatusQuery `form:"status,omitempty" json:"status,omitempty"`
 
 	// Limit Number of results per page. Defaults to 100.
@@ -7194,7 +7209,7 @@ type GetOrdersParams struct {
 	// Cursor Pagination cursor. Use the cursor value returned from the previous response to get the next page of results. Leave empty for the first page.
 	Cursor CursorQuery `form:"cursor,omitempty" json:"cursor,omitempty"`
 
-	// Subaccount Subaccount number (0 for primary, 1-63 for subaccounts). If omitted, defaults to all subaccounts.
+	// Subaccount Subaccount number (0 for primary, 1-63 for subaccounts). If omitted, defaults to all subaccounts. Subaccount-restricted API keys can pass only their locked subaccount; on portfolio and historical endpoints, omitting it scopes the request to that subaccount.
 	Subaccount *SubaccountQuery `form:"subaccount,omitempty" json:"subaccount,omitempty"`
 
 	// ExchangeIndex Filter results by exchange shard. Omit to return results from all exchange shards.
@@ -7203,10 +7218,10 @@ type GetOrdersParams struct {
 
 // GetOrderQueuePositionsParams defines parameters for GetOrderQueuePositions.
 type GetOrderQueuePositionsParams struct {
-	// MarketTickers Comma-separated list of market tickers to filter by
+	// MarketTickers Comma-separated list of market tickers to filter by. Cannot be combined with `event_ticker`.
 	MarketTickers *string `form:"market_tickers,omitempty" json:"market_tickers,omitempty"`
 
-	// EventTicker Event ticker to filter by
+	// EventTicker Event ticker to filter by; only the event's markets matching the Get Markets `status=open` filter are included. That filter tests the stored status, so it can include a market that has passed its close time and is already returned with `status` `closed`. Cannot be combined with `market_tickers`.
 	EventTicker *string `form:"event_ticker,omitempty" json:"event_ticker,omitempty"`
 
 	// Subaccount Subaccount number (0 for primary, 1-63 for subaccounts). Defaults to 0. Subaccount-restricted API keys default to their locked subaccount and must omit this parameter or pass their locked subaccount.
@@ -7218,7 +7233,7 @@ type GetPositionsParams struct {
 	// Cursor Cursor returned by the previous page. Keep filters and sort_by unchanged while paginating.
 	Cursor *PositionsCursorQuery `form:"cursor,omitempty" json:"cursor,omitempty"`
 
-	// Limit Parameter to specify the number of results per page. Defaults to 100.
+	// Limit Number of events (`event_positions` entries) per page. Defaults to 100.
 	Limit *PositionsLimitQuery `form:"limit,omitempty" json:"limit,omitempty"`
 
 	// CountFilter Comma-separated filters combined with OR: `position` (non-zero net contracts), `total_traded` (any contracts traded, including fully exited positions). Omit for no count filter.
@@ -7227,7 +7242,7 @@ type GetPositionsParams struct {
 	// SettlementStatus Filters settlement state, not trading status: `unsettled` (default), `settled` (not yet archived), or `all` (both live states).
 	SettlementStatus *GetPositionsParamsSettlementStatus `form:"settlement_status,omitempty" json:"settlement_status,omitempty"`
 
-	// SortBy Order event groups by ticker ascending. Omit to use the default ordering.
+	// SortBy Order event groups by ticker ascending. Omit to use the default ordering: most recently updated event first for unsettled positions; `settlement_status=settled` and `all` are always ordered by event ticker.
 	SortBy *GetPositionsParamsSortBy `form:"sort_by,omitempty" json:"sort_by,omitempty"`
 
 	// Ticker Filter by market ticker
@@ -7291,13 +7306,13 @@ type GetSettlementsParams struct {
 	// EventTicker Event ticker to filter by. Only a single event ticker is supported.
 	EventTicker SingleEventTickerQuery `form:"event_ticker,omitempty" json:"event_ticker,omitempty"`
 
-	// MinTs Filter items after this Unix timestamp
+	// MinTs Filter items at or after this Unix timestamp
 	MinTs *MinTsQuery `form:"min_ts,omitempty" json:"min_ts,omitempty"`
 
-	// MaxTs Filter items before this Unix timestamp
+	// MaxTs Filter items at or before this Unix timestamp. Get Credit History is the exception; it returns only items before this timestamp.
 	MaxTs *MaxTsQuery `form:"max_ts,omitempty" json:"max_ts,omitempty"`
 
-	// Subaccount Subaccount number (0 for primary, 1-63 for subaccounts). If omitted, defaults to all subaccounts.
+	// Subaccount Subaccount number (0 for primary, 1-63 for subaccounts). If omitted, defaults to all subaccounts. Subaccount-restricted API keys can pass only their locked subaccount; on portfolio and historical endpoints, omitting it scopes the request to that subaccount.
 	Subaccount *SubaccountQuery `form:"subaccount,omitempty" json:"subaccount,omitempty"`
 }
 
@@ -7322,9 +7337,13 @@ type GetWithdrawalsParams struct {
 // GetSeriesListParams defines parameters for GetSeriesList.
 type GetSeriesListParams struct {
 	// Category Return series whose `categories` list contains this value. A series can have more than one discovery category, so the `category` field of a returned series (its primary category) may differ from the filter value. Matching is exact and case-sensitive.
-	Category               string `form:"category,omitempty" json:"category,omitempty"`
-	Tags                   string `form:"tags,omitempty" json:"tags,omitempty"`
-	IncludeProductMetadata bool   `form:"include_product_metadata,omitempty" json:"include_product_metadata,omitempty"`
+	Category string `form:"category,omitempty" json:"category,omitempty"`
+
+	// Tags Comma-separated list of tags. Returns series that have at least one of the listed tags.
+	Tags string `form:"tags,omitempty" json:"tags,omitempty"`
+
+	// IncludeProductMetadata If true, includes `product_metadata` in each returned series.
+	IncludeProductMetadata bool `form:"include_product_metadata,omitempty" json:"include_product_metadata,omitempty"`
 
 	// IncludeVolume If true, includes the total volume traded across all events in each series.
 	IncludeVolume bool `form:"include_volume,omitempty" json:"include_volume,omitempty"`
@@ -7335,8 +7354,11 @@ type GetSeriesListParams struct {
 
 // GetSeriesFeeChangesParams defines parameters for GetSeriesFeeChanges.
 type GetSeriesFeeChangesParams struct {
-	SeriesTicker   string `form:"series_ticker,omitempty" json:"series_ticker,omitempty"`
-	ShowHistorical bool   `form:"show_historical,omitempty" json:"show_historical,omitempty"`
+	// SeriesTicker Only return fee changes for this series. Omit to return fee changes for all series.
+	SeriesTicker string `form:"series_ticker,omitempty" json:"series_ticker,omitempty"`
+
+	// ShowHistorical If true, also returns fee changes that have already taken effect.
+	ShowHistorical bool `form:"show_historical,omitempty" json:"show_historical,omitempty"`
 }
 
 // GetSeriesParams defines parameters for GetSeries.
@@ -7696,7 +7718,7 @@ type ClientInterface interface {
 
 	// ProposeBlockTradeWithBody Propose Block Trade
 	//
-	//  Endpoint for creating a block trade proposal.
+	//  Endpoint for creating a block trade proposal. The size must be at least 25,000 contracts, or 50,000 contracts on a market whose event is in the Sports category. The price must be on the market's price grid, the expiration must be in the future, and the buyer and seller must be different accounts; a proposal that breaks one of these returns 400. A caller that is not enabled to propose block trades gets 403.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -7705,7 +7727,7 @@ type ClientInterface interface {
 
 	// ProposeBlockTrade Propose Block Trade
 	//
-	//  Endpoint for creating a block trade proposal.
+	//  Endpoint for creating a block trade proposal. The size must be at least 25,000 contracts, or 50,000 contracts on a market whose event is in the Sports category. The price must be on the market's price grid, the expiration must be in the future, and the buyer and seller must be different accounts; a proposal that breaks one of these returns 400. A caller that is not enabled to propose block trades gets 403.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -7714,14 +7736,14 @@ type ClientInterface interface {
 
 	// CancelBlockTradeProposal Cancel Block Trade Proposal
 	//
-	//  Endpoint for cancelling a pending block trade proposal. Only the proposer can cancel it.
+	//  Endpoint for cancelling a pending block trade proposal. Only the proposer can cancel it. A proposal that is no longer pending returns 409.
 	//
 	// Corresponds with DELETE /communications/block-trade-proposals/{block_trade_proposal_id} (the `CancelBlockTradeProposal` operationId).
 	CancelBlockTradeProposal(ctx context.Context, blockTradeProposalId string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AcceptBlockTradeProposalWithBody Accept Block Trade Proposal
 	//
-	//  Endpoint for accepting a block trade proposal. The caller accepts as whichever side it is named on, and may book that side onto any of its own subaccounts, including one the proposal did not name. Without a subaccount, the side keeps the one the proposal named. A side that has already accepted may accept again to move to another subaccount until the trade executes.
+	//  Endpoint for accepting a block trade proposal. The caller accepts as whichever side it is named on, and may book that side onto any of its own subaccounts, including one the proposal did not name. Without a subaccount, the side keeps the one the proposal named. A side that has already accepted may accept again to move to another subaccount until the trade executes. The trade executes once both sides have accepted. A proposal that is no longer pending returns 409, and a pending proposal past its expiration returns 400 with code `expired`.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -7730,7 +7752,7 @@ type ClientInterface interface {
 
 	// AcceptBlockTradeProposal Accept Block Trade Proposal
 	//
-	//  Endpoint for accepting a block trade proposal. The caller accepts as whichever side it is named on, and may book that side onto any of its own subaccounts, including one the proposal did not name. Without a subaccount, the side keeps the one the proposal named. A side that has already accepted may accept again to move to another subaccount until the trade executes.
+	//  Endpoint for accepting a block trade proposal. The caller accepts as whichever side it is named on, and may book that side onto any of its own subaccounts, including one the proposal did not name. Without a subaccount, the side keeps the one the proposal named. A side that has already accepted may accept again to move to another subaccount until the trade executes. The trade executes once both sides have accepted. A proposal that is no longer pending returns 409, and a pending proposal past its expiration returns 400 with code `expired`.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -7753,7 +7775,19 @@ type ClientInterface interface {
 
 	// GetQuotes Get Quotes
 	//
-	// List quotes. The rfq_id filter requires an RFQ UUID. With rfq_id, quotes are sorted on the RFQ's main side (no for a target-cost RFQ, yes otherwise): the best price first, then the earliest place in line at that price. Pass pagination cursors back unchanged; malformed RFQ IDs or cursors return HTTP 400.
+	// List quotes you created or quotes on your RFQs.
+	//
+	// **Ownership filters.** `user_filter=self` selects quotes you created, and `rfq_user_filter=self` selects quotes on RFQs you created. The deprecated `quote_creator_user_id` and `rfq_creator_user_id` do the same when set to your own user ID. A `self` filter replaces its deprecated ID, so any value sent in that ID is ignored. After that replacement, at least one of the two owner filters must be set, and each one that is set must name you; otherwise the request returns HTTP 403. When both are set, a quote must satisfy both. Malformed RFQ IDs or cursors return HTTP 400, but only on requests that pass this ownership check.
+	//
+	// **Ordering.** Without `rfq_id`, quotes are listed most recently updated first, and the cursor continues in that order. With `rfq_id`, which requires an RFQ UUID, quotes are sorted on the RFQ's main side (`no` for a target-cost RFQ, `yes` otherwise): the best price first, then the earliest place in line at that price. That order holds within one response only. The cursor still continues by last-updated time rather than by price, so a following page can repeat quotes already returned and leave others out.
+	//
+	// **Complete ranked list.** Only a request sent with `rfq_id` and without a cursor, whose response returns no cursor, holds a complete ranked list, and it is complete for you and the filters you sent: the quotes visible to you that match the request's ownership, status and time filters, which need not be every quote on the RFQ.
+	//
+	// - A maker sending `user_filter=self` on another user's RFQ receives only its own quotes.
+	// - An open single quote on a child RFQ of a batch is listed for its maker but withheld from the batch's requester.
+	// - Pass the RFQ ID exactly as it was returned to you. Another spelling of the same UUID, such as a different letter case, passes validation but can leave open quotes out.
+	//
+	// When that first response does return a cursor, do not follow it. Either repeat the request without a cursor and with a larger `limit`, or omit `rfq_id`, keep the same ownership, status and time filters, page through, and match quotes on their `rfq_id` field. Pass pagination cursors back unchanged.
 	//
 	// Corresponds with GET /communications/quotes (the `GetQuotes` operationId).
 	GetQuotes(ctx context.Context, params *GetQuotesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -7858,7 +7892,7 @@ type ClientInterface interface {
 
 	// CreateRFQBatchWithBody Create RFQ Batch
 	//
-	// Request quotes on several combos at once, for example every parlay of a round robin. Each child is an ordinary RFQ on one combo market. Makers quote the whole batch, but each child is accepted from whichever maker quotes it best on your side, so the batch may fill from several makers. Accepting takes every child or none, and the children then execute together as one fill-or-kill: nothing trades unless every child can fill in full. In the rare case that filling one child cancels a maker order another child needed, the batch closes partially executed. Name each child's combo by its market ticker, or by its legs to look up or create the combo in mve_collection_ticker. Size each child with its own contracts_fp or target_cost_dollars, or set one on the batch for every child that has none; every child must be sized the same way, by contracts or by target cost. rest_remainder must be false, and FCM members cannot create RFQ batches yet (403 rfq_batch_unavailable). Makers also see each child as an ordinary RFQ, with rfq_batch_id set, and can quote it as a single RFQ; its best quote counts toward the batch's.
+	// Request quotes on several combos at once, for example every parlay of a round robin. Each child is an ordinary RFQ on one combo market. Makers quote the whole batch, but each child is accepted from whichever maker quotes it best on your side, so the batch may fill from several makers. Accepting takes every child or none, and the children then execute together as one fill-or-kill: nothing trades unless every child can fill in full. In the rare case that filling one child cancels a maker order another child needed, the batch closes partially executed. Name each child's combo by its market ticker, or by its legs to look up or create the combo in mve_collection_ticker. Size each child with its own contracts_fp or target_cost_dollars, or set one on the batch for every child that has none; every child must be sized the same way, by contracts or by target cost. rest_remainder must be false, and FCM members cannot create RFQ batches yet (403 rfq_batch_unavailable). An account blocked from creating RFQs gets 403 rfq_creation_blocked, or in some cases 400 invalid_parameters. Makers also see each child as an ordinary RFQ, with rfq_batch_id set, and can quote it as a single RFQ; its best quote counts toward the batch's.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -7867,7 +7901,7 @@ type ClientInterface interface {
 
 	// CreateRFQBatch Create RFQ Batch
 	//
-	// Request quotes on several combos at once, for example every parlay of a round robin. Each child is an ordinary RFQ on one combo market. Makers quote the whole batch, but each child is accepted from whichever maker quotes it best on your side, so the batch may fill from several makers. Accepting takes every child or none, and the children then execute together as one fill-or-kill: nothing trades unless every child can fill in full. In the rare case that filling one child cancels a maker order another child needed, the batch closes partially executed. Name each child's combo by its market ticker, or by its legs to look up or create the combo in mve_collection_ticker. Size each child with its own contracts_fp or target_cost_dollars, or set one on the batch for every child that has none; every child must be sized the same way, by contracts or by target cost. rest_remainder must be false, and FCM members cannot create RFQ batches yet (403 rfq_batch_unavailable). Makers also see each child as an ordinary RFQ, with rfq_batch_id set, and can quote it as a single RFQ; its best quote counts toward the batch's.
+	// Request quotes on several combos at once, for example every parlay of a round robin. Each child is an ordinary RFQ on one combo market. Makers quote the whole batch, but each child is accepted from whichever maker quotes it best on your side, so the batch may fill from several makers. Accepting takes every child or none, and the children then execute together as one fill-or-kill: nothing trades unless every child can fill in full. In the rare case that filling one child cancels a maker order another child needed, the batch closes partially executed. Name each child's combo by its market ticker, or by its legs to look up or create the combo in mve_collection_ticker. Size each child with its own contracts_fp or target_cost_dollars, or set one on the batch for every child that has none; every child must be sized the same way, by contracts or by target cost. rest_remainder must be false, and FCM members cannot create RFQ batches yet (403 rfq_batch_unavailable). An account blocked from creating RFQs gets 403 rfq_creation_blocked, or in some cases 400 invalid_parameters. Makers also see each child as an ordinary RFQ, with rfq_batch_id set, and can quote it as a single RFQ; its best quote counts toward the batch's.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -7965,14 +7999,14 @@ type ClientInterface interface {
 
 	// GetRFQs Get RFQs
 	//
-	// List RFQs. Pass pagination cursors back unchanged. A malformed cursor or invalid creator_user_id UUID returns HTTP 400. Use user_filter=self to filter by the authenticated user.
+	// List RFQs, most recently updated first. Pass pagination cursors back unchanged. A malformed cursor or invalid creator_user_id UUID returns HTTP 400. Use user_filter=self to filter by the authenticated user.
 	//
 	// Corresponds with GET /communications/rfqs (the `GetRFQs` operationId).
 	GetRFQs(ctx context.Context, params *GetRFQsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateRFQWithBody Create RFQ
 	//
-	//  Endpoint for creating a new RFQ. You can have a maximum of 100 open RFQs at a time. Creating one more returns 429 with code `open_rfq_limit_exceeded`; unlike request-rate limiting, retrying does not help until some of your RFQs close or expire. An RFQ on a market that is not open returns 400 with code `rfq_market_not_open`.
+	//  Endpoint for creating a new RFQ. Size it with exactly one of a contract count (`contracts` or `contracts_fp`) and a target cost (`target_cost_dollars`, or the deprecated `target_cost_centi_cents`, but not both); a request with both a count and a target cost, or with neither, returns 400. Without `replace_existing`, a subaccount can hold about 100 open RFQs and one open RFQ per market: a second open RFQ on the same market returns 409 with code `already_exists`, and creating one past the open-RFQ limit returns 429 with code `open_rfq_limit_exceeded`; unlike request-rate limiting, retrying does not help until some of your RFQs close or expire. An RFQ on a market that is not open returns 400 with code `rfq_market_not_open`. An account blocked from creating RFQs gets 403 with code `rfq_creation_blocked`, or in some cases 400 with code `invalid_parameters`.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -7981,7 +8015,7 @@ type ClientInterface interface {
 
 	// CreateRFQ Create RFQ
 	//
-	//  Endpoint for creating a new RFQ. You can have a maximum of 100 open RFQs at a time. Creating one more returns 429 with code `open_rfq_limit_exceeded`; unlike request-rate limiting, retrying does not help until some of your RFQs close or expire. An RFQ on a market that is not open returns 400 with code `rfq_market_not_open`.
+	//  Endpoint for creating a new RFQ. Size it with exactly one of a contract count (`contracts` or `contracts_fp`) and a target cost (`target_cost_dollars`, or the deprecated `target_cost_centi_cents`, but not both); a request with both a count and a target cost, or with neither, returns 400. Without `replace_existing`, a subaccount can hold about 100 open RFQs and one open RFQ per market: a second open RFQ on the same market returns 409 with code `already_exists`, and creating one past the open-RFQ limit returns 429 with code `open_rfq_limit_exceeded`; unlike request-rate limiting, retrying does not help until some of your RFQs close or expire. An RFQ on a market that is not open returns 400 with code `rfq_market_not_open`. An account blocked from creating RFQs gets 403 with code `rfq_creation_blocked`, or in some cases 400 with code `invalid_parameters`.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -8096,7 +8130,7 @@ type ClientInterface interface {
 	// | 400 | `invalid_parameters` | A field is present but unusable: an unknown cover, a `jambase_event_id` that isn't `jambase:<id>`, a `scheduled_date` that isn't YYYY-MM-DD, or a show scheduled further ahead than `max_days_ahead`. |
 	// | 404 | `not_found` | The listing source has no show with that id. |
 	// | 409 | `concert_cancellation_market_unavailable` | The request is valid but the market isn't offered: concert markets or the cover are switched off, the show is now listed on another date, has already been canceled or postponed, starts in 7 days or less (whether or not its market already exists), isn't a concert, or its market has closed. |
-	// | 429 | `concert_cancellation_market_limit_exceeded` | A daily limit on new concert markets was reached: your account's, or the one across all users. Returning an existing market never counts toward your account's limit. Retrying at once doesn't help. |
+	// | 429 | `concert_cancellation_market_limit_exceeded` | Your account's daily limit on new concert markets was reached. Returning an existing market never counts toward it. Retrying at once doesn't help. |
 	// | 429 | `too_many_requests` | Your API rate limit. This endpoint is charged against your write budget. |
 	//
 	// Takes any type of body and a specified content type.
@@ -8148,7 +8182,7 @@ type ClientInterface interface {
 	// | 400 | `invalid_parameters` | A field is present but unusable: an unknown cover, a `jambase_event_id` that isn't `jambase:<id>`, a `scheduled_date` that isn't YYYY-MM-DD, or a show scheduled further ahead than `max_days_ahead`. |
 	// | 404 | `not_found` | The listing source has no show with that id. |
 	// | 409 | `concert_cancellation_market_unavailable` | The request is valid but the market isn't offered: concert markets or the cover are switched off, the show is now listed on another date, has already been canceled or postponed, starts in 7 days or less (whether or not its market already exists), isn't a concert, or its market has closed. |
-	// | 429 | `concert_cancellation_market_limit_exceeded` | A daily limit on new concert markets was reached: your account's, or the one across all users. Returning an existing market never counts toward your account's limit. Retrying at once doesn't help. |
+	// | 429 | `concert_cancellation_market_limit_exceeded` | Your account's daily limit on new concert markets was reached. Returning an existing market never counts toward it. Retrying at once doesn't help. |
 	// | 429 | `too_many_requests` | Your API rate limit. This endpoint is charged against your write budget. |
 	//
 	// Takes a body of the `application/json` content type.
@@ -8223,6 +8257,8 @@ type ClientInterface interface {
 
 	// GetEventFeeChanges Get Event Fee Changes
 	//
+	// Endpoint for getting scheduled changes to event fee overrides that have not yet taken effect, ordered by scheduled time, latest first.
+	//
 	// Event fees are an override layered on top of the parent series' fee structure. If `fee_type_override` and `fee_multiplier_override` are null, that indicates the override is cleared.
 	//
 	// Corresponds with GET /events/fee_changes (the `GetEventFeeChanges` operationId).
@@ -8279,6 +8315,7 @@ type ClientInterface interface {
 	// GetFCMFills Get FCM Fills
 	//
 	// Returns fills across the authenticated FCM's subtraders. Requires FCM member access.
+	// Each page holds up to 100 fills; pass the returned `cursor` to fetch the next page.
 	//
 	// Corresponds with GET /fcm/fills (the `GetFCMFills` operationId).
 	GetFCMFills(ctx context.Context, params *GetFCMFillsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -8288,6 +8325,7 @@ type ClientInterface interface {
 	// Endpoint for FCM members to get orders for their subtraders.
 	// This endpoint requires FCM member access level. At least one of `subtrader_id` or
 	// `client_order_ids` is required; supplying both returns only the orders matching both filters.
+	// `ticker` and `event_ticker` cannot be combined; supplying both returns 400.
 	// API keys bound to a single FCM subtrader may also call this endpoint: `subtrader_id` may be
 	// omitted and defaults to the key's bound subtrader, and if supplied it must equal the bound
 	// subtrader or the request is rejected.
@@ -8559,9 +8597,9 @@ type ClientInterface interface {
 	// | --- | --- | --- |
 	// | 400 | `bad_request` | The body isn't valid JSON, or a field has the wrong type. |
 	// | 400 | `missing_parameters` | A required field is missing or empty. |
-	// | 400 | `invalid_parameters` | A field is present but unusable: an unknown cover or delay basis, a carrier, flight number or airport code of the wrong form, a `scheduled_date` that isn't YYYY-MM-DD, a `delayed` or `either` request without `delay_basis` and `delay_minutes`, a `cancelled` request with either of them, a `delay_minutes` that isn't a multiple of `delay_step_minutes` or is above `max_delay_minutes`, or a flight scheduled further ahead than `max_days_ahead`. |
+	// | 400 | `invalid_parameters` | A field is present but unusable: an unknown cover or delay basis, a carrier, flight number or airport code of the wrong form, a `scheduled_date` that isn't YYYY-MM-DD, a `delayed` or `either` request without `delay_basis` and `delay_minutes`, a `cancelled` request with either of them, a `delay_minutes` that isn't a multiple of `delay_step_minutes`, or, when the request would create a new market, a `delay_minutes` above `max_delay_minutes` or a `scheduled_date` two or more days past today's UTC date plus `max_days_ahead`. |
 	// | 404 | `not_found` | No such flight is scheduled on that date. |
-	// | 409 | `flight_disruption_market_unavailable` | The request is valid but the market isn't offered: flight markets or the cover are switched off, the flight leaves too soon, departs from a country that isn't offered, or its market has closed. |
+	// | 409 | `flight_disruption_market_unavailable` | The request is valid but the market isn't offered: create requests aren't accepted at all, the cover isn't offered, new flight markets are switched off (an existing open market is still returned), a new market's flight leaves too soon, leaves more than `max_days_ahead` days from now or departs from a country that isn't offered, or the flight's market has closed. |
 	// | 429 | `flight_disruption_market_limit_exceeded` | A daily limit on new flight markets was reached: your account's, or the one across all users. Returning an existing market never counts toward your account's limit. Retrying at once doesn't help. |
 	// | 429 | `too_many_requests` | Your API rate limit. This endpoint is charged against your write budget. |
 	//
@@ -8611,9 +8649,9 @@ type ClientInterface interface {
 	// | --- | --- | --- |
 	// | 400 | `bad_request` | The body isn't valid JSON, or a field has the wrong type. |
 	// | 400 | `missing_parameters` | A required field is missing or empty. |
-	// | 400 | `invalid_parameters` | A field is present but unusable: an unknown cover or delay basis, a carrier, flight number or airport code of the wrong form, a `scheduled_date` that isn't YYYY-MM-DD, a `delayed` or `either` request without `delay_basis` and `delay_minutes`, a `cancelled` request with either of them, a `delay_minutes` that isn't a multiple of `delay_step_minutes` or is above `max_delay_minutes`, or a flight scheduled further ahead than `max_days_ahead`. |
+	// | 400 | `invalid_parameters` | A field is present but unusable: an unknown cover or delay basis, a carrier, flight number or airport code of the wrong form, a `scheduled_date` that isn't YYYY-MM-DD, a `delayed` or `either` request without `delay_basis` and `delay_minutes`, a `cancelled` request with either of them, a `delay_minutes` that isn't a multiple of `delay_step_minutes`, or, when the request would create a new market, a `delay_minutes` above `max_delay_minutes` or a `scheduled_date` two or more days past today's UTC date plus `max_days_ahead`. |
 	// | 404 | `not_found` | No such flight is scheduled on that date. |
-	// | 409 | `flight_disruption_market_unavailable` | The request is valid but the market isn't offered: flight markets or the cover are switched off, the flight leaves too soon, departs from a country that isn't offered, or its market has closed. |
+	// | 409 | `flight_disruption_market_unavailable` | The request is valid but the market isn't offered: create requests aren't accepted at all, the cover isn't offered, new flight markets are switched off (an existing open market is still returned), a new market's flight leaves too soon, leaves more than `max_days_ahead` days from now or departs from a country that isn't offered, or the flight's market has closed. |
 	// | 429 | `flight_disruption_market_limit_exceeded` | A daily limit on new flight markets was reached: your account's, or the one across all users. Returning an existing market never counts toward your account's limit. Retrying at once doesn't help. |
 	// | 429 | `too_many_requests` | Your API rate limit. This endpoint is charged against your write budget. |
 	//
@@ -8662,9 +8700,11 @@ type ClientInterface interface {
 	//
 	// Returns the archive's cutoff timestamps. For positions, the cutoff is the backfill horizon; visibility in the historical API waits for a buffered, whole-event handoff.
 	//
+	// Markets, trades, fills, and orders are copied to the archive before they are removed from the live endpoints, so a record older than its cutoff can be returned by both for a time. Deduplicate when combining live and historical results.
+	//
 	// ## Cutoff fields
 	// - `market_settled_ts` : Markets that **settled** before this timestamp, and their candlesticks, must be accessed via `GET /historical/markets` and `GET /historical/markets/{ticker}/candlesticks`.
-	// - `trades_created_ts` : Trades that were **filled** before this timestamp must be accessed via `GET /historical/fills`.
+	// - `trades_created_ts` : Trades that were **filled** before this timestamp must be accessed via `GET /historical/trades` (public trades) and `GET /historical/fills` (your fills).
 	// - `orders_updated_ts` : Orders that were **canceled or fully executed** before this timestamp must be accessed via `GET /historical/orders`. Resting (active) orders are always available in `GET /portfolio/orders`.
 	// - `market_positions_last_updated_ts` : Backfill horizon for settled positions, not a guaranteed archive-visibility boundary. An event moves to `GET /historical/positions` only after its buffered handoff completes. Until then, its settled positions remain available via `GET /portfolio/positions?settlement_status=settled`. Unsettled positions remain available in `GET /portfolio/positions`.
 	//
@@ -8682,7 +8722,7 @@ type ClientInterface interface {
 
 	// GetHistoricalMarkets Get Historical Markets
 	//
-	// Endpoint for getting markets that have been archived to the historical database. Filters are mutually exclusive.
+	// Endpoint for getting markets that have been archived to the historical database. The `tickers`, `event_ticker`, `series_ticker`, and `mve_filter` filters are mutually exclusive.
 	//
 	// Corresponds with GET /historical/markets (the `GetHistoricalMarkets` operationId).
 	GetHistoricalMarkets(ctx context.Context, params *GetHistoricalMarketsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -8696,7 +8736,7 @@ type ClientInterface interface {
 
 	// GetMarketCandlesticksHistorical Get Historical Market Candlesticks
 	//
-	//  Endpoint for fetching historical candlestick data for markets that have been archived from the live data set. Time period length of each candlestick in minutes. Valid values: 1 (1 minute), 60 (1 hour), 1440 (1 day). One request can span at most 5,000 periods: if the minutes between `start_ts` and `end_ts` divided by `period_interval` exceed 5,000, the request is rejected with 400 `bad_request`. Split a longer range into several requests.
+	//  Endpoint for fetching historical candlestick data for markets that have been archived from the live data set. `period_interval` is the length of each candlestick in minutes. Valid values: 1 (1 minute), 60 (1 hour), 1440 (1 day). One request can span at most 5,000 periods: if the minutes between `start_ts` and `end_ts` divided by `period_interval` exceed 5,000, the request is rejected with 400 `bad_request`. Split a longer range into several requests.
 	//
 	// Corresponds with GET /historical/markets/{ticker}/candlesticks (the `GetMarketCandlesticksHistorical` operationId).
 	GetMarketCandlesticksHistorical(ctx context.Context, ticker string, params *GetMarketCandlesticksHistoricalParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -8711,7 +8751,7 @@ type ClientInterface interface {
 
 	// GetHistoricalPositions Get Historical Positions
 	//
-	// Returns settled market positions after their event completes the live-to-historical handoff. Until then, settled positions remain available via `GET /portfolio/positions?settlement_status=settled`. The `market_positions_last_updated_ts` value on `GET /historical/cutoff` is the backfill horizon, not a guarantee that every older position has moved. Unsettled positions are available via `GET /portfolio/positions`.
+	// Returns settled market positions after their event completes the live-to-historical handoff. Until then, settled positions remain available via `GET /portfolio/positions?settlement_status=settled`. The `market_positions_last_updated_ts` value on `GET /historical/cutoff` is the backfill horizon, not a guarantee that every older position has moved. Unsettled positions are available via `GET /portfolio/positions`. `limit` counts events (`event_positions` entries) per page.
 	//
 	// Corresponds with GET /historical/positions (the `GetHistoricalPositions` operationId).
 	GetHistoricalPositions(ctx context.Context, params *GetHistoricalPositionsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -8760,7 +8800,7 @@ type ClientInterface interface {
 
 	// GetGameStats Get Game Stats
 	//
-	// Get play-by-play game statistics for a specific milestone. Supported sports: Pro Football, College Football, Pro Basketball, College Men's Basketball, College Women's Basketball, WNBA, Soccer, Pro Hockey, and Pro Baseball. Returns null for unsupported milestone types or milestones without a Sportradar ID.
+	// Get play-by-play game statistics for a specific milestone. Supported sports: Pro Football, College Football, Pro Basketball, College Men's Basketball, College Women's Basketball, WNBA, Soccer, Pro Hockey, and Pro Baseball. The response is an empty object, with `pbp` omitted, when no play-by-play is available for the milestone, for example an unsupported milestone type or a game whose data provider supplies no play-by-play.
 	//
 	// Corresponds with GET /live_data/milestone/{milestone_id}/game_stats (the `GetGameStats` operationId).
 	GetGameStats(ctx context.Context, milestoneId string, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -8818,7 +8858,8 @@ type ClientInterface interface {
 	//
 	// - Accepts up to 100 market tickers per request
 	// - The request may cover at most 10,000 candlestick periods in total: the minutes between `start_ts` and `end_ts`, divided by `period_interval`, multiplied by the number of tickers. A larger request is rejected with 400 `bad_request` (the `details` field gives the requested and maximum counts) even if fewer candlesticks exist; the response is never truncated
-	// - Returns candlesticks grouped by market_id
+	// - Returns one entry per market, identified by `market_ticker`, in no guaranteed order. A ticker that does not match any market is left out of the response
+	// - `start_ts` and `end_ts` must be in seconds; millisecond values are rejected with 400 `bad_request`
 	// - Optionally includes a synthetic initial candlestick for price continuity (see `include_latest_before_start` parameter)
 	//
 	// Corresponds with GET /markets/candlesticks (the `BatchGetMarketCandlesticks` operationId).
@@ -8870,7 +8911,7 @@ type ClientInterface interface {
 
 	// GetMultivariateEventCollections Get Multivariate Event Collections
 	//
-	//  Endpoint for getting data about multivariate event collections.
+	//  Endpoint for getting data about multivariate event collections, latest open date first.
 	//
 	// Corresponds with GET /multivariate_event_collections (the `GetMultivariateEventCollections` operationId).
 	GetMultivariateEventCollections(ctx context.Context, params *GetMultivariateEventCollectionsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -8902,7 +8943,7 @@ type ClientInterface interface {
 
 	// GetBalance Get Balance
 	//
-	// Returns the balance and portfolio value for a member. Both values include all exchange indexes unless `exchange_index` is provided. Pass `subaccount` to use a subaccount instead of the primary account. This endpoint also accepts API keys with the 'read::portfolio_balance' scope.
+	// Returns the balance and portfolio value for a member. Both values include all exchange indexes unless `exchange_index` is provided. Pass `subaccount` to use a subaccount instead of the primary account. When `exchange_index` is provided and `subaccount` is omitted, `balance` is that exchange index's balance summed across all subaccounts (the matching `balance_breakdown` entry); pass `subaccount=0` for the primary account's balance on that index. An API key restricted to a subaccount always reads that subaccount: with `exchange_index` its `balance` is that subaccount's balance on the index, and `balance_breakdown` is omitted. This endpoint also accepts API keys with the 'read::portfolio_balance' scope.
 	//
 	// For per-subaccount balances, use `GET /portfolio/subaccounts/balances`. It returns existing subaccount and exchange index pairs, so its entry count can differ from `balance_breakdown`. The breakdown uses portfolio valuation snapshots; separate requests may reflect different stages of transfer processing.
 	//
@@ -8928,7 +8969,7 @@ type ClientInterface interface {
 
 	// CancelAllOrders Cancel All Orders
 	//
-	// Cancels all resting event-market orders for the authenticated Direct member across every exchange shard. If `subaccount` is omitted, matching orders may come from any subaccount. If it is provided, only orders for that subaccount are eligible. Newly placed orders may also be cancelled during the minute after the request.
+	// Cancels all resting event-market orders for the authenticated Direct member across every exchange shard. If `subaccount` is omitted, matching orders may come from any subaccount. If it is provided, only orders for that subaccount are eligible. The request repeats its cancellation pass until a pass finds nothing left to cancel or it reaches a fixed limit on passes, so orders placed while it is in progress may also be cancelled. A `204` does not prove that no orders are resting, because if the final pass still cancelled orders, or orders were placed after it, some can remain. List your resting orders afterwards if you need to be sure.
 	//
 	// Corresponds with DELETE /portfolio/events/orders (the `CancelAllOrders` operationId).
 	CancelAllOrders(ctx context.Context, params *CancelAllOrdersParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -9098,7 +9139,7 @@ type ClientInterface interface {
 
 	// GetIntraExchangeInstanceTransfers Get Intra Account Transfers
 	//
-	// Endpoint for fetching intra-exchange account transfer history.
+	// Endpoint for fetching intra-exchange account transfer history, newest first.
 	//
 	// Corresponds with GET /portfolio/intra_exchange_instance_transfers (the `GetIntraExchangeInstanceTransfers` operationId).
 	GetIntraExchangeInstanceTransfers(ctx context.Context, params *GetIntraExchangeInstanceTransfersParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -9119,7 +9160,7 @@ type ClientInterface interface {
 
 	// CreateOrderGroupWithBody Create Order Group
 	//
-	//  Creates a new order group with a contracts limit measured over a rolling 15-second window. Users can have up to 100,000 order groups at a time. When the limit is hit, all orders in the group are cancelled and no new orders can be placed until reset.
+	//  Creates a new order group with a contracts limit measured over a rolling window. The window is 15 seconds in production and 3 seconds on demo; a group created with `exchange_index` 4 uses 3 seconds in both. Users can have up to 100,000 order groups at a time on each exchange index. When the contracts matched in the window exceed the limit, the group is triggered: all orders in the group are cancelled and no new orders can be placed in it until it is reset.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -9128,7 +9169,7 @@ type ClientInterface interface {
 
 	// CreateOrderGroup Create Order Group
 	//
-	//  Creates a new order group with a contracts limit measured over a rolling 15-second window. Users can have up to 100,000 order groups at a time. When the limit is hit, all orders in the group are cancelled and no new orders can be placed until reset.
+	//  Creates a new order group with a contracts limit measured over a rolling window. The window is 15 seconds in production and 3 seconds on demo; a group created with `exchange_index` 4 uses 3 seconds in both. Users can have up to 100,000 order groups at a time on each exchange index. When the contracts matched in the window exceed the limit, the group is triggered: all orders in the group are cancelled and no new orders can be placed in it until it is reset.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -9144,14 +9185,14 @@ type ClientInterface interface {
 
 	// GetOrderGroup Get Order Group
 	//
-	//  Retrieves details for a single order group including all order IDs and auto-cancel status.
+	//  Retrieves details for a single order group, including the IDs of its resting orders and whether the group is currently triggered (`is_auto_cancel_enabled`).
 	//
 	// Corresponds with GET /portfolio/order_groups/{order_group_id} (the `GetOrderGroup` operationId).
 	GetOrderGroup(ctx context.Context, orderGroupId OrderGroupIdPath, params *GetOrderGroupParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateOrderGroupLimitWithBody Update Order Group Limit
 	//
-	//  Updates the order group contracts limit (rolling 15-second window). If the updated limit would immediately trigger the group, all orders in the group are canceled and the group is triggered.
+	//  Updates the order group contracts limit, which is measured over the rolling window described under Create Order Group. If the updated limit would immediately trigger the group, all orders in the group are canceled and the group is triggered.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -9160,7 +9201,7 @@ type ClientInterface interface {
 
 	// UpdateOrderGroupLimit Update Order Group Limit
 	//
-	//  Updates the order group contracts limit (rolling 15-second window). If the updated limit would immediately trigger the group, all orders in the group are canceled and the group is triggered.
+	//  Updates the order group contracts limit, which is measured over the rolling window described under Create Order Group. If the updated limit would immediately trigger the group, all orders in the group are canceled and the group is triggered.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -9169,7 +9210,7 @@ type ClientInterface interface {
 
 	// ResetOrderGroupWithBody Reset Order Group
 	//
-	//  Resets the order group's matched contracts counter to zero, allowing new orders to be placed again after the limit was hit.
+	//  Resets the order group's matched contracts counter to zero, allowing new orders to be placed again after the limit was exceeded.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -9178,7 +9219,7 @@ type ClientInterface interface {
 
 	// ResetOrderGroup Reset Order Group
 	//
-	//  Resets the order group's matched contracts counter to zero, allowing new orders to be placed again after the limit was hit.
+	//  Resets the order group's matched contracts counter to zero, allowing new orders to be placed again after the limit was exceeded.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -9205,7 +9246,7 @@ type ClientInterface interface {
 
 	// GetOrders Get Orders
 	//
-	// Restricts the response to orders that have a certain status: resting, canceled, or executed.
+	// Endpoint for listing your orders, newest first by creation time. Use `status` to restrict the response to orders that are `resting`, `canceled`, or `executed`. `ticker` and `event_ticker` cannot be combined, and `min_ts` and `max_ts` filter on the order's creation time.
 	// Orders that have been canceled or fully executed before the historical cutoff are only available via `GET /historical/orders`. Resting orders will always be available through this endpoint. See [Historical Data](https://docs.kalshi.com/getting_started/historical_data) for details.
 	//
 	// Corresponds with GET /portfolio/orders (the `GetOrders` operationId).
@@ -9213,7 +9254,7 @@ type ClientInterface interface {
 
 	// GetOrderQueuePositions Get Queue Positions for Orders
 	//
-	//  Endpoint for getting queue positions for all resting orders. Queue position represents the number of contracts that need to be matched before an order receives a partial or full match, determined using price-time priority.
+	//  Endpoint for getting queue positions for the resting orders of one subaccount in the given markets. Exactly one of `market_tickers` or `event_ticker` is required; sending both or neither returns `400`. Queue position is the number of contracts currently resting ahead of an order on the same side at the same price, by price-time priority. Orders at better prices are not counted, and the number falls when orders ahead are filled or canceled.
 	//
 	// Corresponds with GET /portfolio/orders/queue_positions (the `GetOrderQueuePositions` operationId).
 	GetOrderQueuePositions(ctx context.Context, params *GetOrderQueuePositionsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -9227,7 +9268,7 @@ type ClientInterface interface {
 
 	// GetOrderQueuePosition Get Order Queue Position
 	//
-	//  Endpoint for getting an order's queue position in the order book. This represents the amount of orders that need to be matched before this order receives a partial or full match. Queue position is determined using a price-time priority.
+	//  Endpoint for getting an order's queue position in the order book. This is the number of contracts currently resting ahead of it on the same side at the same price, by price-time priority. Orders at better prices are not counted, and the number falls when orders ahead are filled or canceled. An order that is no longer resting, such as a canceled one, still returns `200` with the contracts resting ahead of the place it held, which can be `0.00`, for as long as the order remains in the live data set; check the order's `status` to tell whether it is still resting. Once a canceled or fully executed order has been archived and removed from the live endpoints, this endpoint returns `404` for it. See [Historical Data](https://docs.kalshi.com/getting_started/historical_data) for details.
 	//
 	// Corresponds with GET /portfolio/orders/{order_id}/queue_position (the `GetOrderQueuePosition` operationId).
 	GetOrderQueuePosition(ctx context.Context, orderId OrderIdPath, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -9240,7 +9281,13 @@ type ClientInterface interface {
 	//
 	// Use `count_filter=position` for non-zero net holdings, including closed, unsettled markets. Without a count filter, results may include fully exited positions with trading history, realized P&L or fees.
 	//
+	// Pages are counted in events: `limit` caps the number of `event_positions` entries, and every market position of those events that matches the other filters is returned, so `market_positions` can hold more than `limit` entries. Each `event_positions` entry aggregates the event's market positions that match the other filters, such as `count_filter` and `settlement_status`, rather than everything ever traded in the event. `ticker` then narrows `market_positions` to that market without changing the `event_positions` entry: with `count_filter=position`, for example, the event totals leave out the fees and realized P&L of markets in the event that have been fully exited.
+	//
+	// When both `ticker` and `event_ticker` are supplied, `ticker` takes precedence and `event_ticker` is ignored: `ticker` selects the event the market belongs to, even when `event_ticker` names a different event. The returned rows still depend on matching positions. The `event_positions` entry is present only when at least one market position in that event matches the other filters, and `market_positions` holds the requested market's row only when that market's own position matches them. With `count_filter=position`, for example, a fully exited market with a sibling market still held returns the event entry and an empty `market_positions`; when nothing in the event matches, both lists are empty.
+	//
 	// Registered partners may also use a user OAuth access token with the explicitly granted read::compliance_partner scope.
+	//
+	// Available to direct member accounts. FCM member accounts receive 403 with code `permission_denied` here and use `GET /fcm/positions` instead.
 	//
 	// Corresponds with GET /portfolio/positions (the `GetPositions` operationId).
 	GetPositions(ctx context.Context, params *GetPositionsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -9356,14 +9403,14 @@ type ClientInterface interface {
 
 	// GetSubaccountTransfers Get Subaccount Transfers
 	//
-	// Gets a paginated list of all transfers between subaccounts for the authenticated user.
+	// Gets a paginated list of all transfers between subaccounts for the authenticated user, newest first.
 	//
 	// Corresponds with GET /portfolio/subaccounts/transfers (the `GetSubaccountTransfers` operationId).
 	GetSubaccountTransfers(ctx context.Context, params *GetSubaccountTransfersParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetPortfolioRestingOrderTotalValue Get Total Resting Order Value
 	//
-	//  Endpoint for getting the total value, in cents, of resting orders. This endpoint is only intended for use by FCM members (rare). Note: If you're uncertain about this endpoint, it likely does not apply to you.
+	//  Endpoint for getting the total value of resting orders, in total and per exchange index. Available to FCM member accounts only (rare); other accounts receive 403 with code `permission_denied`. Note: If you're uncertain about this endpoint, it likely does not apply to you.
 	//
 	// Corresponds with GET /portfolio/summary/total_resting_order_value (the `GetPortfolioRestingOrderTotalValue` operationId).
 	GetPortfolioRestingOrderTotalValue(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -9429,6 +9476,8 @@ type ClientInterface interface {
 
 	// GetSeriesFeeChanges Get Series Fee Changes
 	//
+	// Endpoint for getting scheduled changes to series fees, ordered by scheduled time, latest first. By default only changes that have not yet taken effect are returned; set `show_historical=true` to also return changes that have already taken effect.
+	//
 	// Corresponds with GET /series/fee_changes (the `GetSeriesFeeChanges` operationId).
 	GetSeriesFeeChanges(ctx context.Context, params *GetSeriesFeeChangesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -9441,7 +9490,9 @@ type ClientInterface interface {
 
 	// GetMarketCandlesticksByEvent Get Event Candlesticks
 	//
-	//  End-point for returning aggregated data across all markets corresponding to an event.
+	// Endpoint for returning candlesticks for every market in an event. `market_candlesticks` holds one array of candlesticks per market, in the same order as `market_tickers`.
+	//
+	// One response covers at most 5,000 candlestick periods in total across the event's markets. A larger request is not rejected: the range is cut short at the end, and `adjusted_end_ts` gives the end timestamp that was used. `start_ts` and `end_ts` must be in seconds; millisecond values are rejected with 400 `bad_request`.
 	//
 	// Corresponds with GET /series/{series_ticker}/events/{ticker}/candlesticks (the `GetMarketCandlesticksByEvent` operationId).
 	GetMarketCandlesticksByEvent(ctx context.Context, seriesTicker string, ticker string, params *GetMarketCandlesticksByEventParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -9450,12 +9501,14 @@ type ClientInterface interface {
 	//
 	// Endpoint for getting the historical raw and formatted forecast numbers for an event at specific percentiles.
 	//
+	// `start_ts` and `end_ts` are Unix timestamps in seconds. A value too large to be a timestamp in seconds is read as milliseconds and truncated to whole seconds. After that, both must fall on a whole minute, or on a multiple of 5 seconds when `period_interval` is 0, `end_ts` must not be before `start_ts`, and the range between them may span at most 5,000 periods. A request that breaks any of these rules is rejected with 400.
+	//
 	// Corresponds with GET /series/{series_ticker}/events/{ticker}/forecast_percentile_history (the `GetEventForecastPercentilesHistory` operationId).
 	GetEventForecastPercentilesHistory(ctx context.Context, seriesTicker string, ticker string, params *GetEventForecastPercentilesHistoryParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetMarketCandlesticks Get Market Candlesticks
 	//
-	// Time period length of each candlestick in minutes. Valid values: 1 (1 minute), 60 (1 hour), 1440 (1 day).
+	// Endpoint for getting candlestick (open, high, low, close) data for a market. `period_interval` sets the length of each candlestick in minutes: 1 (1 minute), 60 (1 hour) or 1440 (1 day).
 	// Candlesticks for markets that settled before the historical cutoff are only available via `GET /historical/markets/{ticker}/candlesticks`. See [Historical Data](https://docs.kalshi.com/getting_started/historical_data) for details.
 	//
 	// One request can span at most 5,000 periods. If the minutes between `start_ts` and `end_ts` divided by `period_interval` exceed 5,000, the request is rejected with 400 `bad_request` and the `details` field gives the requested and maximum counts. For example, 1-minute candlesticks are limited to about 3.5 days per request; split a longer range into several requests. `start_ts` and `end_ts` must be in seconds; millisecond values are rejected with 400 `bad_request`.
@@ -9467,7 +9520,7 @@ type ClientInterface interface {
 
 	// GetStructuredTargets Get Structured Targets
 	//
-	// Page size (min: 1, max: 2000)
+	// Endpoint for listing structured targets, with optional filters by ID, type and competition. Without `ids`, results are paginated: `page_size` sets the page size (max 2000, default 100), and the response `cursor` is passed back as `cursor` to get the next page. With `ids`, every matching target is returned in one response with no `cursor`, and `type`, `competition`, `page_size` and `cursor` are not applied.
 	//
 	// Corresponds with GET /structured_targets (the `GetStructuredTargets` operationId).
 	GetStructuredTargets(ctx context.Context, params *GetStructuredTargetsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -9538,7 +9591,7 @@ type ClientInterface interface {
 	// | 400 | `missing_parameters` | A required field is missing or empty. |
 	// | 400 | `invalid_parameters` | A field is present but unusable, or the request can't define a market: a latitude or hour out of range, an `end_hour` not after `start_hour` on one day, an `end_date` other than `date` or the day after it, a window across midnight, in `timezone` or at the location, longer than 24 hours, an unknown variable or strike type, thresholds that don't fit the strike type or the variable's range, a location outside NOAA MRMS coverage, an unknown time zone, a window that doesn't start and end on whole UTC hours, has already ended or starts more than 365 days out, or an hour that a clock change skips or repeats in `timezone`. |
 	// | 409 | `weather_point_market_unavailable` | The request is valid but the market isn't offered: the variable isn't offered at that location, the market's grid cell is entirely over open water or outside US land, the window starts in less than 6 hours (15 minutes on demo), the market's window crosses midnight in the location's time zone where `max_window_days` is 1, or the location's time zone can't be determined. |
-	// | 429 | `weather_point_market_limit_exceeded` | A creation limit was reached: the daily limit on new weather markets for your account, the daily limit across all users, or 40 markets for one variable, location and window. Returning an existing market never counts toward your account's limit. Retrying at once doesn't help. |
+	// | 429 | `weather_point_market_limit_exceeded` | A creation limit was reached: the daily limit on new weather markets for your account, or the limit on markets for one variable, location and window. Returning an existing market never counts toward your account's limit. Retrying at once doesn't help. |
 	// | 429 | `too_many_requests` | Your API rate limit. This endpoint is charged against your write budget. |
 	//
 	// Takes any type of body and a specified content type.
@@ -9605,7 +9658,7 @@ type ClientInterface interface {
 	// | 400 | `missing_parameters` | A required field is missing or empty. |
 	// | 400 | `invalid_parameters` | A field is present but unusable, or the request can't define a market: a latitude or hour out of range, an `end_hour` not after `start_hour` on one day, an `end_date` other than `date` or the day after it, a window across midnight, in `timezone` or at the location, longer than 24 hours, an unknown variable or strike type, thresholds that don't fit the strike type or the variable's range, a location outside NOAA MRMS coverage, an unknown time zone, a window that doesn't start and end on whole UTC hours, has already ended or starts more than 365 days out, or an hour that a clock change skips or repeats in `timezone`. |
 	// | 409 | `weather_point_market_unavailable` | The request is valid but the market isn't offered: the variable isn't offered at that location, the market's grid cell is entirely over open water or outside US land, the window starts in less than 6 hours (15 minutes on demo), the market's window crosses midnight in the location's time zone where `max_window_days` is 1, or the location's time zone can't be determined. |
-	// | 429 | `weather_point_market_limit_exceeded` | A creation limit was reached: the daily limit on new weather markets for your account, the daily limit across all users, or 40 markets for one variable, location and window. Returning an existing market never counts toward your account's limit. Retrying at once doesn't help. |
+	// | 429 | `weather_point_market_limit_exceeded` | A creation limit was reached: the daily limit on new weather markets for your account, or the limit on markets for one variable, location and window. Returning an existing market never counts toward your account's limit. Retrying at once doesn't help. |
 	// | 429 | `too_many_requests` | Your API rate limit. This endpoint is charged against your write budget. |
 	//
 	// Takes a body of the `application/json` content type.
@@ -9826,7 +9879,7 @@ func (c *Client) GetBlockTradeProposals(ctx context.Context, params *GetBlockTra
 
 // ProposeBlockTradeWithBody Propose Block Trade
 //
-//	Endpoint for creating a block trade proposal.
+//	Endpoint for creating a block trade proposal. The size must be at least 25,000 contracts, or 50,000 contracts on a market whose event is in the Sports category. The price must be on the market's price grid, the expiration must be in the future, and the buyer and seller must be different accounts; a proposal that breaks one of these returns 400. A caller that is not enabled to propose block trades gets 403.
 //
 // Takes any type of body and a specified content type.
 //
@@ -9845,7 +9898,7 @@ func (c *Client) ProposeBlockTradeWithBody(ctx context.Context, contentType stri
 
 // ProposeBlockTrade Propose Block Trade
 //
-//	Endpoint for creating a block trade proposal.
+//	Endpoint for creating a block trade proposal. The size must be at least 25,000 contracts, or 50,000 contracts on a market whose event is in the Sports category. The price must be on the market's price grid, the expiration must be in the future, and the buyer and seller must be different accounts; a proposal that breaks one of these returns 400. A caller that is not enabled to propose block trades gets 403.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -9864,7 +9917,7 @@ func (c *Client) ProposeBlockTrade(ctx context.Context, body ProposeBlockTradeJS
 
 // CancelBlockTradeProposal Cancel Block Trade Proposal
 //
-//	Endpoint for cancelling a pending block trade proposal. Only the proposer can cancel it.
+//	Endpoint for cancelling a pending block trade proposal. Only the proposer can cancel it. A proposal that is no longer pending returns 409.
 //
 // Corresponds with DELETE /communications/block-trade-proposals/{block_trade_proposal_id} (the `CancelBlockTradeProposal` operationId).
 func (c *Client) CancelBlockTradeProposal(ctx context.Context, blockTradeProposalId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -9881,7 +9934,7 @@ func (c *Client) CancelBlockTradeProposal(ctx context.Context, blockTradeProposa
 
 // AcceptBlockTradeProposalWithBody Accept Block Trade Proposal
 //
-//	Endpoint for accepting a block trade proposal. The caller accepts as whichever side it is named on, and may book that side onto any of its own subaccounts, including one the proposal did not name. Without a subaccount, the side keeps the one the proposal named. A side that has already accepted may accept again to move to another subaccount until the trade executes.
+//	Endpoint for accepting a block trade proposal. The caller accepts as whichever side it is named on, and may book that side onto any of its own subaccounts, including one the proposal did not name. Without a subaccount, the side keeps the one the proposal named. A side that has already accepted may accept again to move to another subaccount until the trade executes. The trade executes once both sides have accepted. A proposal that is no longer pending returns 409, and a pending proposal past its expiration returns 400 with code `expired`.
 //
 // Takes any type of body and a specified content type.
 //
@@ -9900,7 +9953,7 @@ func (c *Client) AcceptBlockTradeProposalWithBody(ctx context.Context, blockTrad
 
 // AcceptBlockTradeProposal Accept Block Trade Proposal
 //
-//	Endpoint for accepting a block trade proposal. The caller accepts as whichever side it is named on, and may book that side onto any of its own subaccounts, including one the proposal did not name. Without a subaccount, the side keeps the one the proposal named. A side that has already accepted may accept again to move to another subaccount until the trade executes.
+//	Endpoint for accepting a block trade proposal. The caller accepts as whichever side it is named on, and may book that side onto any of its own subaccounts, including one the proposal did not name. Without a subaccount, the side keeps the one the proposal named. A side that has already accepted may accept again to move to another subaccount until the trade executes. The trade executes once both sides have accepted. A proposal that is no longer pending returns 409, and a pending proposal past its expiration returns 400 with code `expired`.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -9953,7 +10006,19 @@ func (c *Client) GetCommunicationsID(ctx context.Context, reqEditors ...RequestE
 
 // GetQuotes Get Quotes
 //
-// List quotes. The rfq_id filter requires an RFQ UUID. With rfq_id, quotes are sorted on the RFQ's main side (no for a target-cost RFQ, yes otherwise): the best price first, then the earliest place in line at that price. Pass pagination cursors back unchanged; malformed RFQ IDs or cursors return HTTP 400.
+// List quotes you created or quotes on your RFQs.
+//
+// **Ownership filters.** `user_filter=self` selects quotes you created, and `rfq_user_filter=self` selects quotes on RFQs you created. The deprecated `quote_creator_user_id` and `rfq_creator_user_id` do the same when set to your own user ID. A `self` filter replaces its deprecated ID, so any value sent in that ID is ignored. After that replacement, at least one of the two owner filters must be set, and each one that is set must name you; otherwise the request returns HTTP 403. When both are set, a quote must satisfy both. Malformed RFQ IDs or cursors return HTTP 400, but only on requests that pass this ownership check.
+//
+// **Ordering.** Without `rfq_id`, quotes are listed most recently updated first, and the cursor continues in that order. With `rfq_id`, which requires an RFQ UUID, quotes are sorted on the RFQ's main side (`no` for a target-cost RFQ, `yes` otherwise): the best price first, then the earliest place in line at that price. That order holds within one response only. The cursor still continues by last-updated time rather than by price, so a following page can repeat quotes already returned and leave others out.
+//
+// **Complete ranked list.** Only a request sent with `rfq_id` and without a cursor, whose response returns no cursor, holds a complete ranked list, and it is complete for you and the filters you sent: the quotes visible to you that match the request's ownership, status and time filters, which need not be every quote on the RFQ.
+//
+// - A maker sending `user_filter=self` on another user's RFQ receives only its own quotes.
+// - An open single quote on a child RFQ of a batch is listed for its maker but withheld from the batch's requester.
+// - Pass the RFQ ID exactly as it was returned to you. Another spelling of the same UUID, such as a different letter case, passes validation but can leave open quotes out.
+//
+// When that first response does return a cursor, do not follow it. Either repeat the request without a cursor and with a larger `limit`, or omit `rfq_id`, keep the same ownership, status and time filters, page through, and match quotes on their `rfq_id` field. Pass pagination cursors back unchanged.
 //
 // Corresponds with GET /communications/quotes (the `GetQuotes` operationId).
 func (c *Client) GetQuotes(ctx context.Context, params *GetQuotesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -10162,7 +10227,7 @@ func (c *Client) GetRFQBatches(ctx context.Context, params *GetRFQBatchesParams,
 
 // CreateRFQBatchWithBody Create RFQ Batch
 //
-// Request quotes on several combos at once, for example every parlay of a round robin. Each child is an ordinary RFQ on one combo market. Makers quote the whole batch, but each child is accepted from whichever maker quotes it best on your side, so the batch may fill from several makers. Accepting takes every child or none, and the children then execute together as one fill-or-kill: nothing trades unless every child can fill in full. In the rare case that filling one child cancels a maker order another child needed, the batch closes partially executed. Name each child's combo by its market ticker, or by its legs to look up or create the combo in mve_collection_ticker. Size each child with its own contracts_fp or target_cost_dollars, or set one on the batch for every child that has none; every child must be sized the same way, by contracts or by target cost. rest_remainder must be false, and FCM members cannot create RFQ batches yet (403 rfq_batch_unavailable). Makers also see each child as an ordinary RFQ, with rfq_batch_id set, and can quote it as a single RFQ; its best quote counts toward the batch's.
+// Request quotes on several combos at once, for example every parlay of a round robin. Each child is an ordinary RFQ on one combo market. Makers quote the whole batch, but each child is accepted from whichever maker quotes it best on your side, so the batch may fill from several makers. Accepting takes every child or none, and the children then execute together as one fill-or-kill: nothing trades unless every child can fill in full. In the rare case that filling one child cancels a maker order another child needed, the batch closes partially executed. Name each child's combo by its market ticker, or by its legs to look up or create the combo in mve_collection_ticker. Size each child with its own contracts_fp or target_cost_dollars, or set one on the batch for every child that has none; every child must be sized the same way, by contracts or by target cost. rest_remainder must be false, and FCM members cannot create RFQ batches yet (403 rfq_batch_unavailable). An account blocked from creating RFQs gets 403 rfq_creation_blocked, or in some cases 400 invalid_parameters. Makers also see each child as an ordinary RFQ, with rfq_batch_id set, and can quote it as a single RFQ; its best quote counts toward the batch's.
 //
 // Takes any type of body and a specified content type.
 //
@@ -10181,7 +10246,7 @@ func (c *Client) CreateRFQBatchWithBody(ctx context.Context, contentType string,
 
 // CreateRFQBatch Create RFQ Batch
 //
-// Request quotes on several combos at once, for example every parlay of a round robin. Each child is an ordinary RFQ on one combo market. Makers quote the whole batch, but each child is accepted from whichever maker quotes it best on your side, so the batch may fill from several makers. Accepting takes every child or none, and the children then execute together as one fill-or-kill: nothing trades unless every child can fill in full. In the rare case that filling one child cancels a maker order another child needed, the batch closes partially executed. Name each child's combo by its market ticker, or by its legs to look up or create the combo in mve_collection_ticker. Size each child with its own contracts_fp or target_cost_dollars, or set one on the batch for every child that has none; every child must be sized the same way, by contracts or by target cost. rest_remainder must be false, and FCM members cannot create RFQ batches yet (403 rfq_batch_unavailable). Makers also see each child as an ordinary RFQ, with rfq_batch_id set, and can quote it as a single RFQ; its best quote counts toward the batch's.
+// Request quotes on several combos at once, for example every parlay of a round robin. Each child is an ordinary RFQ on one combo market. Makers quote the whole batch, but each child is accepted from whichever maker quotes it best on your side, so the batch may fill from several makers. Accepting takes every child or none, and the children then execute together as one fill-or-kill: nothing trades unless every child can fill in full. In the rare case that filling one child cancels a maker order another child needed, the batch closes partially executed. Name each child's combo by its market ticker, or by its legs to look up or create the combo in mve_collection_ticker. Size each child with its own contracts_fp or target_cost_dollars, or set one on the batch for every child that has none; every child must be sized the same way, by contracts or by target cost. rest_remainder must be false, and FCM members cannot create RFQ batches yet (403 rfq_batch_unavailable). An account blocked from creating RFQs gets 403 rfq_creation_blocked, or in some cases 400 invalid_parameters. Makers also see each child as an ordinary RFQ, with rfq_batch_id set, and can quote it as a single RFQ; its best quote counts toward the batch's.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -10399,7 +10464,7 @@ func (c *Client) ConfirmRFQBatchQuote(ctx context.Context, rfqBatchId RfqBatchId
 
 // GetRFQs Get RFQs
 //
-// List RFQs. Pass pagination cursors back unchanged. A malformed cursor or invalid creator_user_id UUID returns HTTP 400. Use user_filter=self to filter by the authenticated user.
+// List RFQs, most recently updated first. Pass pagination cursors back unchanged. A malformed cursor or invalid creator_user_id UUID returns HTTP 400. Use user_filter=self to filter by the authenticated user.
 //
 // Corresponds with GET /communications/rfqs (the `GetRFQs` operationId).
 func (c *Client) GetRFQs(ctx context.Context, params *GetRFQsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -10416,7 +10481,7 @@ func (c *Client) GetRFQs(ctx context.Context, params *GetRFQsParams, reqEditors 
 
 // CreateRFQWithBody Create RFQ
 //
-//	Endpoint for creating a new RFQ. You can have a maximum of 100 open RFQs at a time. Creating one more returns 429 with code `open_rfq_limit_exceeded`; unlike request-rate limiting, retrying does not help until some of your RFQs close or expire. An RFQ on a market that is not open returns 400 with code `rfq_market_not_open`.
+//	Endpoint for creating a new RFQ. Size it with exactly one of a contract count (`contracts` or `contracts_fp`) and a target cost (`target_cost_dollars`, or the deprecated `target_cost_centi_cents`, but not both); a request with both a count and a target cost, or with neither, returns 400. Without `replace_existing`, a subaccount can hold about 100 open RFQs and one open RFQ per market: a second open RFQ on the same market returns 409 with code `already_exists`, and creating one past the open-RFQ limit returns 429 with code `open_rfq_limit_exceeded`; unlike request-rate limiting, retrying does not help until some of your RFQs close or expire. An RFQ on a market that is not open returns 400 with code `rfq_market_not_open`. An account blocked from creating RFQs gets 403 with code `rfq_creation_blocked`, or in some cases 400 with code `invalid_parameters`.
 //
 // Takes any type of body and a specified content type.
 //
@@ -10435,7 +10500,7 @@ func (c *Client) CreateRFQWithBody(ctx context.Context, contentType string, body
 
 // CreateRFQ Create RFQ
 //
-//	Endpoint for creating a new RFQ. You can have a maximum of 100 open RFQs at a time. Creating one more returns 429 with code `open_rfq_limit_exceeded`; unlike request-rate limiting, retrying does not help until some of your RFQs close or expire. An RFQ on a market that is not open returns 400 with code `rfq_market_not_open`.
+//	Endpoint for creating a new RFQ. Size it with exactly one of a contract count (`contracts` or `contracts_fp`) and a target cost (`target_cost_dollars`, or the deprecated `target_cost_centi_cents`, but not both); a request with both a count and a target cost, or with neither, returns 400. Without `replace_existing`, a subaccount can hold about 100 open RFQs and one open RFQ per market: a second open RFQ on the same market returns 409 with code `already_exists`, and creating one past the open-RFQ limit returns 429 with code `open_rfq_limit_exceeded`; unlike request-rate limiting, retrying does not help until some of your RFQs close or expire. An RFQ on a market that is not open returns 400 with code `rfq_market_not_open`. An account blocked from creating RFQs gets 403 with code `rfq_creation_blocked`, or in some cases 400 with code `invalid_parameters`.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -10640,7 +10705,7 @@ func (c *Client) ConfirmRFQQuote(ctx context.Context, rfqId RfqIdPath, quoteId Q
 // | 400 | `invalid_parameters` | A field is present but unusable: an unknown cover, a `jambase_event_id` that isn't `jambase:<id>`, a `scheduled_date` that isn't YYYY-MM-DD, or a show scheduled further ahead than `max_days_ahead`. |
 // | 404 | `not_found` | The listing source has no show with that id. |
 // | 409 | `concert_cancellation_market_unavailable` | The request is valid but the market isn't offered: concert markets or the cover are switched off, the show is now listed on another date, has already been canceled or postponed, starts in 7 days or less (whether or not its market already exists), isn't a concert, or its market has closed. |
-// | 429 | `concert_cancellation_market_limit_exceeded` | A daily limit on new concert markets was reached: your account's, or the one across all users. Returning an existing market never counts toward your account's limit. Retrying at once doesn't help. |
+// | 429 | `concert_cancellation_market_limit_exceeded` | Your account's daily limit on new concert markets was reached. Returning an existing market never counts toward it. Retrying at once doesn't help. |
 // | 429 | `too_many_requests` | Your API rate limit. This endpoint is charged against your write budget. |
 //
 // Takes any type of body and a specified content type.
@@ -10702,7 +10767,7 @@ func (c *Client) CreateConcertCancellationMarketWithBody(ctx context.Context, co
 // | 400 | `invalid_parameters` | A field is present but unusable: an unknown cover, a `jambase_event_id` that isn't `jambase:<id>`, a `scheduled_date` that isn't YYYY-MM-DD, or a show scheduled further ahead than `max_days_ahead`. |
 // | 404 | `not_found` | The listing source has no show with that id. |
 // | 409 | `concert_cancellation_market_unavailable` | The request is valid but the market isn't offered: concert markets or the cover are switched off, the show is now listed on another date, has already been canceled or postponed, starts in 7 days or less (whether or not its market already exists), isn't a concert, or its market has closed. |
-// | 429 | `concert_cancellation_market_limit_exceeded` | A daily limit on new concert markets was reached: your account's, or the one across all users. Returning an existing market never counts toward your account's limit. Retrying at once doesn't help. |
+// | 429 | `concert_cancellation_market_limit_exceeded` | Your account's daily limit on new concert markets was reached. Returning an existing market never counts toward it. Retrying at once doesn't help. |
 // | 429 | `too_many_requests` | Your API rate limit. This endpoint is charged against your write budget. |
 //
 // Takes a body of the `application/json` content type.
@@ -10837,6 +10902,8 @@ func (c *Client) GetEvents(ctx context.Context, params *GetEventsParams, reqEdit
 
 // GetEventFeeChanges Get Event Fee Changes
 //
+// Endpoint for getting scheduled changes to event fee overrides that have not yet taken effect, ordered by scheduled time, latest first.
+//
 // Event fees are an override layered on top of the parent series' fee structure. If `fee_type_override` and `fee_multiplier_override` are null, that indicates the override is cleared.
 //
 // Corresponds with GET /events/fee_changes (the `GetEventFeeChanges` operationId).
@@ -10963,6 +11030,7 @@ func (c *Client) GetUserDataTimestamp(ctx context.Context, reqEditors ...Request
 // GetFCMFills Get FCM Fills
 //
 // Returns fills across the authenticated FCM's subtraders. Requires FCM member access.
+// Each page holds up to 100 fills; pass the returned `cursor` to fetch the next page.
 //
 // Corresponds with GET /fcm/fills (the `GetFCMFills` operationId).
 func (c *Client) GetFCMFills(ctx context.Context, params *GetFCMFillsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -10982,6 +11050,7 @@ func (c *Client) GetFCMFills(ctx context.Context, params *GetFCMFillsParams, req
 // Endpoint for FCM members to get orders for their subtraders.
 // This endpoint requires FCM member access level. At least one of `subtrader_id` or
 // `client_order_ids` is required; supplying both returns only the orders matching both filters.
+// `ticker` and `event_ticker` cannot be combined; supplying both returns 400.
 // API keys bound to a single FCM subtrader may also call this endpoint: `subtrader_id` may be
 // omitted and defaults to the key's bound subtrader, and if supplied it must equal the bound
 // subtrader or the request is rejected.
@@ -11393,9 +11462,9 @@ func (c *Client) UpdateFCMEventContractDailyCap(ctx context.Context, body Update
 // | --- | --- | --- |
 // | 400 | `bad_request` | The body isn't valid JSON, or a field has the wrong type. |
 // | 400 | `missing_parameters` | A required field is missing or empty. |
-// | 400 | `invalid_parameters` | A field is present but unusable: an unknown cover or delay basis, a carrier, flight number or airport code of the wrong form, a `scheduled_date` that isn't YYYY-MM-DD, a `delayed` or `either` request without `delay_basis` and `delay_minutes`, a `cancelled` request with either of them, a `delay_minutes` that isn't a multiple of `delay_step_minutes` or is above `max_delay_minutes`, or a flight scheduled further ahead than `max_days_ahead`. |
+// | 400 | `invalid_parameters` | A field is present but unusable: an unknown cover or delay basis, a carrier, flight number or airport code of the wrong form, a `scheduled_date` that isn't YYYY-MM-DD, a `delayed` or `either` request without `delay_basis` and `delay_minutes`, a `cancelled` request with either of them, a `delay_minutes` that isn't a multiple of `delay_step_minutes`, or, when the request would create a new market, a `delay_minutes` above `max_delay_minutes` or a `scheduled_date` two or more days past today's UTC date plus `max_days_ahead`. |
 // | 404 | `not_found` | No such flight is scheduled on that date. |
-// | 409 | `flight_disruption_market_unavailable` | The request is valid but the market isn't offered: flight markets or the cover are switched off, the flight leaves too soon, departs from a country that isn't offered, or its market has closed. |
+// | 409 | `flight_disruption_market_unavailable` | The request is valid but the market isn't offered: create requests aren't accepted at all, the cover isn't offered, new flight markets are switched off (an existing open market is still returned), a new market's flight leaves too soon, leaves more than `max_days_ahead` days from now or departs from a country that isn't offered, or the flight's market has closed. |
 // | 429 | `flight_disruption_market_limit_exceeded` | A daily limit on new flight markets was reached: your account's, or the one across all users. Returning an existing market never counts toward your account's limit. Retrying at once doesn't help. |
 // | 429 | `too_many_requests` | Your API rate limit. This endpoint is charged against your write budget. |
 //
@@ -11455,9 +11524,9 @@ func (c *Client) CreateFlightDisruptionMarketWithBody(ctx context.Context, conte
 // | --- | --- | --- |
 // | 400 | `bad_request` | The body isn't valid JSON, or a field has the wrong type. |
 // | 400 | `missing_parameters` | A required field is missing or empty. |
-// | 400 | `invalid_parameters` | A field is present but unusable: an unknown cover or delay basis, a carrier, flight number or airport code of the wrong form, a `scheduled_date` that isn't YYYY-MM-DD, a `delayed` or `either` request without `delay_basis` and `delay_minutes`, a `cancelled` request with either of them, a `delay_minutes` that isn't a multiple of `delay_step_minutes` or is above `max_delay_minutes`, or a flight scheduled further ahead than `max_days_ahead`. |
+// | 400 | `invalid_parameters` | A field is present but unusable: an unknown cover or delay basis, a carrier, flight number or airport code of the wrong form, a `scheduled_date` that isn't YYYY-MM-DD, a `delayed` or `either` request without `delay_basis` and `delay_minutes`, a `cancelled` request with either of them, a `delay_minutes` that isn't a multiple of `delay_step_minutes`, or, when the request would create a new market, a `delay_minutes` above `max_delay_minutes` or a `scheduled_date` two or more days past today's UTC date plus `max_days_ahead`. |
 // | 404 | `not_found` | No such flight is scheduled on that date. |
-// | 409 | `flight_disruption_market_unavailable` | The request is valid but the market isn't offered: flight markets or the cover are switched off, the flight leaves too soon, departs from a country that isn't offered, or its market has closed. |
+// | 409 | `flight_disruption_market_unavailable` | The request is valid but the market isn't offered: create requests aren't accepted at all, the cover isn't offered, new flight markets are switched off (an existing open market is still returned), a new market's flight leaves too soon, leaves more than `max_days_ahead` days from now or departs from a country that isn't offered, or the flight's market has closed. |
 // | 429 | `flight_disruption_market_limit_exceeded` | A daily limit on new flight markets was reached: your account's, or the one across all users. Returning an existing market never counts toward your account's limit. Retrying at once doesn't help. |
 // | 429 | `too_many_requests` | Your API rate limit. This endpoint is charged against your write budget. |
 //
@@ -11536,9 +11605,11 @@ func (c *Client) GetFlights(ctx context.Context, params *GetFlightsParams, reqEd
 //
 // Returns the archive's cutoff timestamps. For positions, the cutoff is the backfill horizon; visibility in the historical API waits for a buffered, whole-event handoff.
 //
+// Markets, trades, fills, and orders are copied to the archive before they are removed from the live endpoints, so a record older than its cutoff can be returned by both for a time. Deduplicate when combining live and historical results.
+//
 // ## Cutoff fields
 // - `market_settled_ts` : Markets that **settled** before this timestamp, and their candlesticks, must be accessed via `GET /historical/markets` and `GET /historical/markets/{ticker}/candlesticks`.
-// - `trades_created_ts` : Trades that were **filled** before this timestamp must be accessed via `GET /historical/fills`.
+// - `trades_created_ts` : Trades that were **filled** before this timestamp must be accessed via `GET /historical/trades` (public trades) and `GET /historical/fills` (your fills).
 // - `orders_updated_ts` : Orders that were **canceled or fully executed** before this timestamp must be accessed via `GET /historical/orders`. Resting (active) orders are always available in `GET /portfolio/orders`.
 // - `market_positions_last_updated_ts` : Backfill horizon for settled positions, not a guaranteed archive-visibility boundary. An event moves to `GET /historical/positions` only after its buffered handoff completes. Until then, its settled positions remain available via `GET /portfolio/positions?settlement_status=settled`. Unsettled positions remain available in `GET /portfolio/positions`.
 //
@@ -11576,7 +11647,7 @@ func (c *Client) GetFillsHistorical(ctx context.Context, params *GetFillsHistori
 
 // GetHistoricalMarkets Get Historical Markets
 //
-// Endpoint for getting markets that have been archived to the historical database. Filters are mutually exclusive.
+// Endpoint for getting markets that have been archived to the historical database. The `tickers`, `event_ticker`, `series_ticker`, and `mve_filter` filters are mutually exclusive.
 //
 // Corresponds with GET /historical/markets (the `GetHistoricalMarkets` operationId).
 func (c *Client) GetHistoricalMarkets(ctx context.Context, params *GetHistoricalMarketsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -11610,7 +11681,7 @@ func (c *Client) GetHistoricalMarket(ctx context.Context, ticker TickerPath, req
 
 // GetMarketCandlesticksHistorical Get Historical Market Candlesticks
 //
-//	Endpoint for fetching historical candlestick data for markets that have been archived from the live data set. Time period length of each candlestick in minutes. Valid values: 1 (1 minute), 60 (1 hour), 1440 (1 day). One request can span at most 5,000 periods: if the minutes between `start_ts` and `end_ts` divided by `period_interval` exceed 5,000, the request is rejected with 400 `bad_request`. Split a longer range into several requests.
+//	Endpoint for fetching historical candlestick data for markets that have been archived from the live data set. `period_interval` is the length of each candlestick in minutes. Valid values: 1 (1 minute), 60 (1 hour), 1440 (1 day). One request can span at most 5,000 periods: if the minutes between `start_ts` and `end_ts` divided by `period_interval` exceed 5,000, the request is rejected with 400 `bad_request`. Split a longer range into several requests.
 //
 // Corresponds with GET /historical/markets/{ticker}/candlesticks (the `GetMarketCandlesticksHistorical` operationId).
 func (c *Client) GetMarketCandlesticksHistorical(ctx context.Context, ticker string, params *GetMarketCandlesticksHistoricalParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -11645,7 +11716,7 @@ func (c *Client) GetHistoricalOrders(ctx context.Context, params *GetHistoricalO
 
 // GetHistoricalPositions Get Historical Positions
 //
-// Returns settled market positions after their event completes the live-to-historical handoff. Until then, settled positions remain available via `GET /portfolio/positions?settlement_status=settled`. The `market_positions_last_updated_ts` value on `GET /historical/cutoff` is the backfill horizon, not a guarantee that every older position has moved. Unsettled positions are available via `GET /portfolio/positions`.
+// Returns settled market positions after their event completes the live-to-historical handoff. Until then, settled positions remain available via `GET /portfolio/positions?settlement_status=settled`. The `market_positions_last_updated_ts` value on `GET /historical/cutoff` is the backfill horizon, not a guarantee that every older position has moved. Unsettled positions are available via `GET /portfolio/positions`. `limit` counts events (`event_positions` entries) per page.
 //
 // Corresponds with GET /historical/positions (the `GetHistoricalPositions` operationId).
 func (c *Client) GetHistoricalPositions(ctx context.Context, params *GetHistoricalPositionsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -11764,7 +11835,7 @@ func (c *Client) GetLiveDataByMilestone(ctx context.Context, milestoneId string,
 
 // GetGameStats Get Game Stats
 //
-// Get play-by-play game statistics for a specific milestone. Supported sports: Pro Football, College Football, Pro Basketball, College Men's Basketball, College Women's Basketball, WNBA, Soccer, Pro Hockey, and Pro Baseball. Returns null for unsupported milestone types or milestones without a Sportradar ID.
+// Get play-by-play game statistics for a specific milestone. Supported sports: Pro Football, College Football, Pro Basketball, College Men's Basketball, College Women's Basketball, WNBA, Soccer, Pro Hockey, and Pro Baseball. The response is an empty object, with `pbp` omitted, when no play-by-play is available for the milestone, for example an unsupported milestone type or a game whose data provider supplies no play-by-play.
 //
 // Corresponds with GET /live_data/milestone/{milestone_id}/game_stats (the `GetGameStats` operationId).
 func (c *Client) GetGameStats(ctx context.Context, milestoneId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -11878,7 +11949,8 @@ func (c *Client) GetMarkets(ctx context.Context, params *GetMarketsParams, reqEd
 //
 // - Accepts up to 100 market tickers per request
 // - The request may cover at most 10,000 candlestick periods in total: the minutes between `start_ts` and `end_ts`, divided by `period_interval`, multiplied by the number of tickers. A larger request is rejected with 400 `bad_request` (the `details` field gives the requested and maximum counts) even if fewer candlesticks exist; the response is never truncated
-// - Returns candlesticks grouped by market_id
+// - Returns one entry per market, identified by `market_ticker`, in no guaranteed order. A ticker that does not match any market is left out of the response
+// - `start_ts` and `end_ts` must be in seconds; millisecond values are rejected with 400 `bad_request`
 // - Optionally includes a synthetic initial candlestick for price continuity (see `include_latest_before_start` parameter)
 //
 // Corresponds with GET /markets/candlesticks (the `BatchGetMarketCandlesticks` operationId).
@@ -12000,7 +12072,7 @@ func (c *Client) GetMilestone(ctx context.Context, milestoneId string, reqEditor
 
 // GetMultivariateEventCollections Get Multivariate Event Collections
 //
-//	Endpoint for getting data about multivariate event collections.
+//	Endpoint for getting data about multivariate event collections, latest open date first.
 //
 // Corresponds with GET /multivariate_event_collections (the `GetMultivariateEventCollections` operationId).
 func (c *Client) GetMultivariateEventCollections(ctx context.Context, params *GetMultivariateEventCollectionsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -12072,7 +12144,7 @@ func (c *Client) CreateMarketInMultivariateEventCollection(ctx context.Context, 
 
 // GetBalance Get Balance
 //
-// Returns the balance and portfolio value for a member. Both values include all exchange indexes unless `exchange_index` is provided. Pass `subaccount` to use a subaccount instead of the primary account. This endpoint also accepts API keys with the 'read::portfolio_balance' scope.
+// Returns the balance and portfolio value for a member. Both values include all exchange indexes unless `exchange_index` is provided. Pass `subaccount` to use a subaccount instead of the primary account. When `exchange_index` is provided and `subaccount` is omitted, `balance` is that exchange index's balance summed across all subaccounts (the matching `balance_breakdown` entry); pass `subaccount=0` for the primary account's balance on that index. An API key restricted to a subaccount always reads that subaccount: with `exchange_index` its `balance` is that subaccount's balance on the index, and `balance_breakdown` is omitted. This endpoint also accepts API keys with the 'read::portfolio_balance' scope.
 //
 // For per-subaccount balances, use `GET /portfolio/subaccounts/balances`. It returns existing subaccount and exchange index pairs, so its entry count can differ from `balance_breakdown`. The breakdown uses portfolio valuation snapshots; separate requests may reflect different stages of transfer processing.
 //
@@ -12128,7 +12200,7 @@ func (c *Client) GetDeposits(ctx context.Context, params *GetDepositsParams, req
 
 // CancelAllOrders Cancel All Orders
 //
-// Cancels all resting event-market orders for the authenticated Direct member across every exchange shard. If `subaccount` is omitted, matching orders may come from any subaccount. If it is provided, only orders for that subaccount are eligible. Newly placed orders may also be cancelled during the minute after the request.
+// Cancels all resting event-market orders for the authenticated Direct member across every exchange shard. If `subaccount` is omitted, matching orders may come from any subaccount. If it is provided, only orders for that subaccount are eligible. The request repeats its cancellation pass until a pass finds nothing left to cancel or it reaches a fixed limit on passes, so orders placed while it is in progress may also be cancelled. A `204` does not prove that no orders are resting, because if the final pass still cancelled orders, or orders were placed after it, some can remain. List your resting orders afterwards if you need to be sure.
 //
 // Corresponds with DELETE /portfolio/events/orders (the `CancelAllOrders` operationId).
 func (c *Client) CancelAllOrders(ctx context.Context, params *CancelAllOrdersParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -12468,7 +12540,7 @@ func (c *Client) IntraExchangeInstanceTransfer(ctx context.Context, body IntraEx
 
 // GetIntraExchangeInstanceTransfers Get Intra Account Transfers
 //
-// Endpoint for fetching intra-exchange account transfer history.
+// Endpoint for fetching intra-exchange account transfer history, newest first.
 //
 // Corresponds with GET /portfolio/intra_exchange_instance_transfers (the `GetIntraExchangeInstanceTransfers` operationId).
 func (c *Client) GetIntraExchangeInstanceTransfers(ctx context.Context, params *GetIntraExchangeInstanceTransfersParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -12519,7 +12591,7 @@ func (c *Client) GetOrderGroups(ctx context.Context, params *GetOrderGroupsParam
 
 // CreateOrderGroupWithBody Create Order Group
 //
-//	Creates a new order group with a contracts limit measured over a rolling 15-second window. Users can have up to 100,000 order groups at a time. When the limit is hit, all orders in the group are cancelled and no new orders can be placed until reset.
+//	Creates a new order group with a contracts limit measured over a rolling window. The window is 15 seconds in production and 3 seconds on demo; a group created with `exchange_index` 4 uses 3 seconds in both. Users can have up to 100,000 order groups at a time on each exchange index. When the contracts matched in the window exceed the limit, the group is triggered: all orders in the group are cancelled and no new orders can be placed in it until it is reset.
 //
 // Takes any type of body and a specified content type.
 //
@@ -12538,7 +12610,7 @@ func (c *Client) CreateOrderGroupWithBody(ctx context.Context, contentType strin
 
 // CreateOrderGroup Create Order Group
 //
-//	Creates a new order group with a contracts limit measured over a rolling 15-second window. Users can have up to 100,000 order groups at a time. When the limit is hit, all orders in the group are cancelled and no new orders can be placed until reset.
+//	Creates a new order group with a contracts limit measured over a rolling window. The window is 15 seconds in production and 3 seconds on demo; a group created with `exchange_index` 4 uses 3 seconds in both. Users can have up to 100,000 order groups at a time on each exchange index. When the contracts matched in the window exceed the limit, the group is triggered: all orders in the group are cancelled and no new orders can be placed in it until it is reset.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -12574,7 +12646,7 @@ func (c *Client) DeleteOrderGroup(ctx context.Context, orderGroupId OrderGroupId
 
 // GetOrderGroup Get Order Group
 //
-//	Retrieves details for a single order group including all order IDs and auto-cancel status.
+//	Retrieves details for a single order group, including the IDs of its resting orders and whether the group is currently triggered (`is_auto_cancel_enabled`).
 //
 // Corresponds with GET /portfolio/order_groups/{order_group_id} (the `GetOrderGroup` operationId).
 func (c *Client) GetOrderGroup(ctx context.Context, orderGroupId OrderGroupIdPath, params *GetOrderGroupParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -12591,7 +12663,7 @@ func (c *Client) GetOrderGroup(ctx context.Context, orderGroupId OrderGroupIdPat
 
 // UpdateOrderGroupLimitWithBody Update Order Group Limit
 //
-//	Updates the order group contracts limit (rolling 15-second window). If the updated limit would immediately trigger the group, all orders in the group are canceled and the group is triggered.
+//	Updates the order group contracts limit, which is measured over the rolling window described under Create Order Group. If the updated limit would immediately trigger the group, all orders in the group are canceled and the group is triggered.
 //
 // Takes any type of body and a specified content type.
 //
@@ -12610,7 +12682,7 @@ func (c *Client) UpdateOrderGroupLimitWithBody(ctx context.Context, orderGroupId
 
 // UpdateOrderGroupLimit Update Order Group Limit
 //
-//	Updates the order group contracts limit (rolling 15-second window). If the updated limit would immediately trigger the group, all orders in the group are canceled and the group is triggered.
+//	Updates the order group contracts limit, which is measured over the rolling window described under Create Order Group. If the updated limit would immediately trigger the group, all orders in the group are canceled and the group is triggered.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -12629,7 +12701,7 @@ func (c *Client) UpdateOrderGroupLimit(ctx context.Context, orderGroupId OrderGr
 
 // ResetOrderGroupWithBody Reset Order Group
 //
-//	Resets the order group's matched contracts counter to zero, allowing new orders to be placed again after the limit was hit.
+//	Resets the order group's matched contracts counter to zero, allowing new orders to be placed again after the limit was exceeded.
 //
 // Takes any type of body and a specified content type.
 //
@@ -12648,7 +12720,7 @@ func (c *Client) ResetOrderGroupWithBody(ctx context.Context, orderGroupId Order
 
 // ResetOrderGroup Reset Order Group
 //
-//	Resets the order group's matched contracts counter to zero, allowing new orders to be placed again after the limit was hit.
+//	Resets the order group's matched contracts counter to zero, allowing new orders to be placed again after the limit was exceeded.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -12705,7 +12777,7 @@ func (c *Client) TriggerOrderGroup(ctx context.Context, orderGroupId OrderGroupI
 
 // GetOrders Get Orders
 //
-// Restricts the response to orders that have a certain status: resting, canceled, or executed.
+// Endpoint for listing your orders, newest first by creation time. Use `status` to restrict the response to orders that are `resting`, `canceled`, or `executed`. `ticker` and `event_ticker` cannot be combined, and `min_ts` and `max_ts` filter on the order's creation time.
 // Orders that have been canceled or fully executed before the historical cutoff are only available via `GET /historical/orders`. Resting orders will always be available through this endpoint. See [Historical Data](https://docs.kalshi.com/getting_started/historical_data) for details.
 //
 // Corresponds with GET /portfolio/orders (the `GetOrders` operationId).
@@ -12723,7 +12795,7 @@ func (c *Client) GetOrders(ctx context.Context, params *GetOrdersParams, reqEdit
 
 // GetOrderQueuePositions Get Queue Positions for Orders
 //
-//	Endpoint for getting queue positions for all resting orders. Queue position represents the number of contracts that need to be matched before an order receives a partial or full match, determined using price-time priority.
+//	Endpoint for getting queue positions for the resting orders of one subaccount in the given markets. Exactly one of `market_tickers` or `event_ticker` is required; sending both or neither returns `400`. Queue position is the number of contracts currently resting ahead of an order on the same side at the same price, by price-time priority. Orders at better prices are not counted, and the number falls when orders ahead are filled or canceled.
 //
 // Corresponds with GET /portfolio/orders/queue_positions (the `GetOrderQueuePositions` operationId).
 func (c *Client) GetOrderQueuePositions(ctx context.Context, params *GetOrderQueuePositionsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -12757,7 +12829,7 @@ func (c *Client) GetOrder(ctx context.Context, orderId OrderIdPath, reqEditors .
 
 // GetOrderQueuePosition Get Order Queue Position
 //
-//	Endpoint for getting an order's queue position in the order book. This represents the amount of orders that need to be matched before this order receives a partial or full match. Queue position is determined using a price-time priority.
+//	Endpoint for getting an order's queue position in the order book. This is the number of contracts currently resting ahead of it on the same side at the same price, by price-time priority. Orders at better prices are not counted, and the number falls when orders ahead are filled or canceled. An order that is no longer resting, such as a canceled one, still returns `200` with the contracts resting ahead of the place it held, which can be `0.00`, for as long as the order remains in the live data set; check the order's `status` to tell whether it is still resting. Once a canceled or fully executed order has been archived and removed from the live endpoints, this endpoint returns `404` for it. See [Historical Data](https://docs.kalshi.com/getting_started/historical_data) for details.
 //
 // Corresponds with GET /portfolio/orders/{order_id}/queue_position (the `GetOrderQueuePosition` operationId).
 func (c *Client) GetOrderQueuePosition(ctx context.Context, orderId OrderIdPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -12780,7 +12852,13 @@ func (c *Client) GetOrderQueuePosition(ctx context.Context, orderId OrderIdPath,
 //
 // Use `count_filter=position` for non-zero net holdings, including closed, unsettled markets. Without a count filter, results may include fully exited positions with trading history, realized P&L or fees.
 //
+// Pages are counted in events: `limit` caps the number of `event_positions` entries, and every market position of those events that matches the other filters is returned, so `market_positions` can hold more than `limit` entries. Each `event_positions` entry aggregates the event's market positions that match the other filters, such as `count_filter` and `settlement_status`, rather than everything ever traded in the event. `ticker` then narrows `market_positions` to that market without changing the `event_positions` entry: with `count_filter=position`, for example, the event totals leave out the fees and realized P&L of markets in the event that have been fully exited.
+//
+// When both `ticker` and `event_ticker` are supplied, `ticker` takes precedence and `event_ticker` is ignored: `ticker` selects the event the market belongs to, even when `event_ticker` names a different event. The returned rows still depend on matching positions. The `event_positions` entry is present only when at least one market position in that event matches the other filters, and `market_positions` holds the requested market's row only when that market's own position matches them. With `count_filter=position`, for example, a fully exited market with a sibling market still held returns the event entry and an empty `market_positions`; when nothing in the event matches, both lists are empty.
+//
 // Registered partners may also use a user OAuth access token with the explicitly granted read::compliance_partner scope.
+//
+// Available to direct member accounts. FCM member accounts receive 403 with code `permission_denied` here and use `GET /fcm/positions` instead.
 //
 // Corresponds with GET /portfolio/positions (the `GetPositions` operationId).
 func (c *Client) GetPositions(ctx context.Context, params *GetPositionsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -13036,7 +13114,7 @@ func (c *Client) ApplySubaccountTransfer(ctx context.Context, body ApplySubaccou
 
 // GetSubaccountTransfers Get Subaccount Transfers
 //
-// Gets a paginated list of all transfers between subaccounts for the authenticated user.
+// Gets a paginated list of all transfers between subaccounts for the authenticated user, newest first.
 //
 // Corresponds with GET /portfolio/subaccounts/transfers (the `GetSubaccountTransfers` operationId).
 func (c *Client) GetSubaccountTransfers(ctx context.Context, params *GetSubaccountTransfersParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -13053,7 +13131,7 @@ func (c *Client) GetSubaccountTransfers(ctx context.Context, params *GetSubaccou
 
 // GetPortfolioRestingOrderTotalValue Get Total Resting Order Value
 //
-//	Endpoint for getting the total value, in cents, of resting orders. This endpoint is only intended for use by FCM members (rare). Note: If you're uncertain about this endpoint, it likely does not apply to you.
+//	Endpoint for getting the total value of resting orders, in total and per exchange index. Available to FCM member accounts only (rare); other accounts receive 403 with code `permission_denied`. Note: If you're uncertain about this endpoint, it likely does not apply to you.
 //
 // Corresponds with GET /portfolio/summary/total_resting_order_value (the `GetPortfolioRestingOrderTotalValue` operationId).
 func (c *Client) GetPortfolioRestingOrderTotalValue(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -13199,6 +13277,8 @@ func (c *Client) GetSeriesList(ctx context.Context, params *GetSeriesListParams,
 
 // GetSeriesFeeChanges Get Series Fee Changes
 //
+// Endpoint for getting scheduled changes to series fees, ordered by scheduled time, latest first. By default only changes that have not yet taken effect are returned; set `show_historical=true` to also return changes that have already taken effect.
+//
 // Corresponds with GET /series/fee_changes (the `GetSeriesFeeChanges` operationId).
 func (c *Client) GetSeriesFeeChanges(ctx context.Context, params *GetSeriesFeeChangesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetSeriesFeeChangesRequest(c.Server, params)
@@ -13231,7 +13311,9 @@ func (c *Client) GetSeries(ctx context.Context, seriesTicker string, params *Get
 
 // GetMarketCandlesticksByEvent Get Event Candlesticks
 //
-//	End-point for returning aggregated data across all markets corresponding to an event.
+// Endpoint for returning candlesticks for every market in an event. `market_candlesticks` holds one array of candlesticks per market, in the same order as `market_tickers`.
+//
+// One response covers at most 5,000 candlestick periods in total across the event's markets. A larger request is not rejected: the range is cut short at the end, and `adjusted_end_ts` gives the end timestamp that was used. `start_ts` and `end_ts` must be in seconds; millisecond values are rejected with 400 `bad_request`.
 //
 // Corresponds with GET /series/{series_ticker}/events/{ticker}/candlesticks (the `GetMarketCandlesticksByEvent` operationId).
 func (c *Client) GetMarketCandlesticksByEvent(ctx context.Context, seriesTicker string, ticker string, params *GetMarketCandlesticksByEventParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -13250,6 +13332,8 @@ func (c *Client) GetMarketCandlesticksByEvent(ctx context.Context, seriesTicker 
 //
 // Endpoint for getting the historical raw and formatted forecast numbers for an event at specific percentiles.
 //
+// `start_ts` and `end_ts` are Unix timestamps in seconds. A value too large to be a timestamp in seconds is read as milliseconds and truncated to whole seconds. After that, both must fall on a whole minute, or on a multiple of 5 seconds when `period_interval` is 0, `end_ts` must not be before `start_ts`, and the range between them may span at most 5,000 periods. A request that breaks any of these rules is rejected with 400.
+//
 // Corresponds with GET /series/{series_ticker}/events/{ticker}/forecast_percentile_history (the `GetEventForecastPercentilesHistory` operationId).
 func (c *Client) GetEventForecastPercentilesHistory(ctx context.Context, seriesTicker string, ticker string, params *GetEventForecastPercentilesHistoryParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetEventForecastPercentilesHistoryRequest(c.Server, seriesTicker, ticker, params)
@@ -13265,7 +13349,7 @@ func (c *Client) GetEventForecastPercentilesHistory(ctx context.Context, seriesT
 
 // GetMarketCandlesticks Get Market Candlesticks
 //
-// Time period length of each candlestick in minutes. Valid values: 1 (1 minute), 60 (1 hour), 1440 (1 day).
+// Endpoint for getting candlestick (open, high, low, close) data for a market. `period_interval` sets the length of each candlestick in minutes: 1 (1 minute), 60 (1 hour) or 1440 (1 day).
 // Candlesticks for markets that settled before the historical cutoff are only available via `GET /historical/markets/{ticker}/candlesticks`. See [Historical Data](https://docs.kalshi.com/getting_started/historical_data) for details.
 //
 // One request can span at most 5,000 periods. If the minutes between `start_ts` and `end_ts` divided by `period_interval` exceed 5,000, the request is rejected with 400 `bad_request` and the `details` field gives the requested and maximum counts. For example, 1-minute candlesticks are limited to about 3.5 days per request; split a longer range into several requests. `start_ts` and `end_ts` must be in seconds; millisecond values are rejected with 400 `bad_request`.
@@ -13287,7 +13371,7 @@ func (c *Client) GetMarketCandlesticks(ctx context.Context, seriesTicker string,
 
 // GetStructuredTargets Get Structured Targets
 //
-// Page size (min: 1, max: 2000)
+// Endpoint for listing structured targets, with optional filters by ID, type and competition. Without `ids`, results are paginated: `page_size` sets the page size (max 2000, default 100), and the response `cursor` is passed back as `cursor` to get the next page. With `ids`, every matching target is returned in one response with no `cursor`, and `type`, `competition`, `page_size` and `cursor` are not applied.
 //
 // Corresponds with GET /structured_targets (the `GetStructuredTargets` operationId).
 func (c *Client) GetStructuredTargets(ctx context.Context, params *GetStructuredTargetsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -13378,7 +13462,7 @@ func (c *Client) GetStructuredTarget(ctx context.Context, structuredTargetId str
 // | 400 | `missing_parameters` | A required field is missing or empty. |
 // | 400 | `invalid_parameters` | A field is present but unusable, or the request can't define a market: a latitude or hour out of range, an `end_hour` not after `start_hour` on one day, an `end_date` other than `date` or the day after it, a window across midnight, in `timezone` or at the location, longer than 24 hours, an unknown variable or strike type, thresholds that don't fit the strike type or the variable's range, a location outside NOAA MRMS coverage, an unknown time zone, a window that doesn't start and end on whole UTC hours, has already ended or starts more than 365 days out, or an hour that a clock change skips or repeats in `timezone`. |
 // | 409 | `weather_point_market_unavailable` | The request is valid but the market isn't offered: the variable isn't offered at that location, the market's grid cell is entirely over open water or outside US land, the window starts in less than 6 hours (15 minutes on demo), the market's window crosses midnight in the location's time zone where `max_window_days` is 1, or the location's time zone can't be determined. |
-// | 429 | `weather_point_market_limit_exceeded` | A creation limit was reached: the daily limit on new weather markets for your account, the daily limit across all users, or 40 markets for one variable, location and window. Returning an existing market never counts toward your account's limit. Retrying at once doesn't help. |
+// | 429 | `weather_point_market_limit_exceeded` | A creation limit was reached: the daily limit on new weather markets for your account, or the limit on markets for one variable, location and window. Returning an existing market never counts toward your account's limit. Retrying at once doesn't help. |
 // | 429 | `too_many_requests` | Your API rate limit. This endpoint is charged against your write budget. |
 //
 // Takes any type of body and a specified content type.
@@ -13455,7 +13539,7 @@ func (c *Client) CreateWeatherPointMarketWithBody(ctx context.Context, contentTy
 // | 400 | `missing_parameters` | A required field is missing or empty. |
 // | 400 | `invalid_parameters` | A field is present but unusable, or the request can't define a market: a latitude or hour out of range, an `end_hour` not after `start_hour` on one day, an `end_date` other than `date` or the day after it, a window across midnight, in `timezone` or at the location, longer than 24 hours, an unknown variable or strike type, thresholds that don't fit the strike type or the variable's range, a location outside NOAA MRMS coverage, an unknown time zone, a window that doesn't start and end on whole UTC hours, has already ended or starts more than 365 days out, or an hour that a clock change skips or repeats in `timezone`. |
 // | 409 | `weather_point_market_unavailable` | The request is valid but the market isn't offered: the variable isn't offered at that location, the market's grid cell is entirely over open water or outside US land, the window starts in less than 6 hours (15 minutes on demo), the market's window crosses midnight in the location's time zone where `max_window_days` is 1, or the location's time zone can't be determined. |
-// | 429 | `weather_point_market_limit_exceeded` | A creation limit was reached: the daily limit on new weather markets for your account, the daily limit across all users, or 40 markets for one variable, location and window. Returning an existing market never counts toward your account's limit. Retrying at once doesn't help. |
+// | 429 | `weather_point_market_limit_exceeded` | A creation limit was reached: the daily limit on new weather markets for your account, or the limit on markets for one variable, location and window. Returning an existing market never counts toward your account's limit. Retrying at once doesn't help. |
 // | 429 | `too_many_requests` | Your API rate limit. This endpoint is charged against your write budget. |
 //
 // Takes a body of the `application/json` content type.
@@ -22383,7 +22467,7 @@ type ClientWithResponsesInterface interface {
 
 	// ProposeBlockTradeWithBodyWithResponse Propose Block Trade
 	//
-	//  Endpoint for creating a block trade proposal.
+	//  Endpoint for creating a block trade proposal. The size must be at least 25,000 contracts, or 50,000 contracts on a market whose event is in the Sports category. The price must be on the market's price grid, the expiration must be in the future, and the buyer and seller must be different accounts; a proposal that breaks one of these returns 400. A caller that is not enabled to propose block trades gets 403.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -22392,7 +22476,7 @@ type ClientWithResponsesInterface interface {
 
 	// ProposeBlockTradeWithResponse Propose Block Trade
 	//
-	//  Endpoint for creating a block trade proposal.
+	//  Endpoint for creating a block trade proposal. The size must be at least 25,000 contracts, or 50,000 contracts on a market whose event is in the Sports category. The price must be on the market's price grid, the expiration must be in the future, and the buyer and seller must be different accounts; a proposal that breaks one of these returns 400. A caller that is not enabled to propose block trades gets 403.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -22401,7 +22485,7 @@ type ClientWithResponsesInterface interface {
 
 	// CancelBlockTradeProposalWithResponse Cancel Block Trade Proposal
 	//
-	//  Endpoint for cancelling a pending block trade proposal. Only the proposer can cancel it.
+	//  Endpoint for cancelling a pending block trade proposal. Only the proposer can cancel it. A proposal that is no longer pending returns 409.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -22410,7 +22494,7 @@ type ClientWithResponsesInterface interface {
 
 	// AcceptBlockTradeProposalWithBodyWithResponse Accept Block Trade Proposal
 	//
-	//  Endpoint for accepting a block trade proposal. The caller accepts as whichever side it is named on, and may book that side onto any of its own subaccounts, including one the proposal did not name. Without a subaccount, the side keeps the one the proposal named. A side that has already accepted may accept again to move to another subaccount until the trade executes.
+	//  Endpoint for accepting a block trade proposal. The caller accepts as whichever side it is named on, and may book that side onto any of its own subaccounts, including one the proposal did not name. Without a subaccount, the side keeps the one the proposal named. A side that has already accepted may accept again to move to another subaccount until the trade executes. The trade executes once both sides have accepted. A proposal that is no longer pending returns 409, and a pending proposal past its expiration returns 400 with code `expired`.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -22419,7 +22503,7 @@ type ClientWithResponsesInterface interface {
 
 	// AcceptBlockTradeProposalWithResponse Accept Block Trade Proposal
 	//
-	//  Endpoint for accepting a block trade proposal. The caller accepts as whichever side it is named on, and may book that side onto any of its own subaccounts, including one the proposal did not name. Without a subaccount, the side keeps the one the proposal named. A side that has already accepted may accept again to move to another subaccount until the trade executes.
+	//  Endpoint for accepting a block trade proposal. The caller accepts as whichever side it is named on, and may book that side onto any of its own subaccounts, including one the proposal did not name. Without a subaccount, the side keeps the one the proposal named. A side that has already accepted may accept again to move to another subaccount until the trade executes. The trade executes once both sides have accepted. A proposal that is no longer pending returns 409, and a pending proposal past its expiration returns 400 with code `expired`.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -22446,7 +22530,19 @@ type ClientWithResponsesInterface interface {
 
 	// GetQuotesWithResponse Get Quotes
 	//
-	// List quotes. The rfq_id filter requires an RFQ UUID. With rfq_id, quotes are sorted on the RFQ's main side (no for a target-cost RFQ, yes otherwise): the best price first, then the earliest place in line at that price. Pass pagination cursors back unchanged; malformed RFQ IDs or cursors return HTTP 400.
+	// List quotes you created or quotes on your RFQs.
+	//
+	// **Ownership filters.** `user_filter=self` selects quotes you created, and `rfq_user_filter=self` selects quotes on RFQs you created. The deprecated `quote_creator_user_id` and `rfq_creator_user_id` do the same when set to your own user ID. A `self` filter replaces its deprecated ID, so any value sent in that ID is ignored. After that replacement, at least one of the two owner filters must be set, and each one that is set must name you; otherwise the request returns HTTP 403. When both are set, a quote must satisfy both. Malformed RFQ IDs or cursors return HTTP 400, but only on requests that pass this ownership check.
+	//
+	// **Ordering.** Without `rfq_id`, quotes are listed most recently updated first, and the cursor continues in that order. With `rfq_id`, which requires an RFQ UUID, quotes are sorted on the RFQ's main side (`no` for a target-cost RFQ, `yes` otherwise): the best price first, then the earliest place in line at that price. That order holds within one response only. The cursor still continues by last-updated time rather than by price, so a following page can repeat quotes already returned and leave others out.
+	//
+	// **Complete ranked list.** Only a request sent with `rfq_id` and without a cursor, whose response returns no cursor, holds a complete ranked list, and it is complete for you and the filters you sent: the quotes visible to you that match the request's ownership, status and time filters, which need not be every quote on the RFQ.
+	//
+	// - A maker sending `user_filter=self` on another user's RFQ receives only its own quotes.
+	// - An open single quote on a child RFQ of a batch is listed for its maker but withheld from the batch's requester.
+	// - Pass the RFQ ID exactly as it was returned to you. Another spelling of the same UUID, such as a different letter case, passes validation but can leave open quotes out.
+	//
+	// When that first response does return a cursor, do not follow it. Either repeat the request without a cursor and with a larger `limit`, or omit `rfq_id`, keep the same ownership, status and time filters, page through, and match quotes on their `rfq_id` field. Pass pagination cursors back unchanged.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -22561,7 +22657,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateRFQBatchWithBodyWithResponse Create RFQ Batch
 	//
-	// Request quotes on several combos at once, for example every parlay of a round robin. Each child is an ordinary RFQ on one combo market. Makers quote the whole batch, but each child is accepted from whichever maker quotes it best on your side, so the batch may fill from several makers. Accepting takes every child or none, and the children then execute together as one fill-or-kill: nothing trades unless every child can fill in full. In the rare case that filling one child cancels a maker order another child needed, the batch closes partially executed. Name each child's combo by its market ticker, or by its legs to look up or create the combo in mve_collection_ticker. Size each child with its own contracts_fp or target_cost_dollars, or set one on the batch for every child that has none; every child must be sized the same way, by contracts or by target cost. rest_remainder must be false, and FCM members cannot create RFQ batches yet (403 rfq_batch_unavailable). Makers also see each child as an ordinary RFQ, with rfq_batch_id set, and can quote it as a single RFQ; its best quote counts toward the batch's.
+	// Request quotes on several combos at once, for example every parlay of a round robin. Each child is an ordinary RFQ on one combo market. Makers quote the whole batch, but each child is accepted from whichever maker quotes it best on your side, so the batch may fill from several makers. Accepting takes every child or none, and the children then execute together as one fill-or-kill: nothing trades unless every child can fill in full. In the rare case that filling one child cancels a maker order another child needed, the batch closes partially executed. Name each child's combo by its market ticker, or by its legs to look up or create the combo in mve_collection_ticker. Size each child with its own contracts_fp or target_cost_dollars, or set one on the batch for every child that has none; every child must be sized the same way, by contracts or by target cost. rest_remainder must be false, and FCM members cannot create RFQ batches yet (403 rfq_batch_unavailable). An account blocked from creating RFQs gets 403 rfq_creation_blocked, or in some cases 400 invalid_parameters. Makers also see each child as an ordinary RFQ, with rfq_batch_id set, and can quote it as a single RFQ; its best quote counts toward the batch's.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -22570,7 +22666,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateRFQBatchWithResponse Create RFQ Batch
 	//
-	// Request quotes on several combos at once, for example every parlay of a round robin. Each child is an ordinary RFQ on one combo market. Makers quote the whole batch, but each child is accepted from whichever maker quotes it best on your side, so the batch may fill from several makers. Accepting takes every child or none, and the children then execute together as one fill-or-kill: nothing trades unless every child can fill in full. In the rare case that filling one child cancels a maker order another child needed, the batch closes partially executed. Name each child's combo by its market ticker, or by its legs to look up or create the combo in mve_collection_ticker. Size each child with its own contracts_fp or target_cost_dollars, or set one on the batch for every child that has none; every child must be sized the same way, by contracts or by target cost. rest_remainder must be false, and FCM members cannot create RFQ batches yet (403 rfq_batch_unavailable). Makers also see each child as an ordinary RFQ, with rfq_batch_id set, and can quote it as a single RFQ; its best quote counts toward the batch's.
+	// Request quotes on several combos at once, for example every parlay of a round robin. Each child is an ordinary RFQ on one combo market. Makers quote the whole batch, but each child is accepted from whichever maker quotes it best on your side, so the batch may fill from several makers. Accepting takes every child or none, and the children then execute together as one fill-or-kill: nothing trades unless every child can fill in full. In the rare case that filling one child cancels a maker order another child needed, the batch closes partially executed. Name each child's combo by its market ticker, or by its legs to look up or create the combo in mve_collection_ticker. Size each child with its own contracts_fp or target_cost_dollars, or set one on the batch for every child that has none; every child must be sized the same way, by contracts or by target cost. rest_remainder must be false, and FCM members cannot create RFQ batches yet (403 rfq_batch_unavailable). An account blocked from creating RFQs gets 403 rfq_creation_blocked, or in some cases 400 invalid_parameters. Makers also see each child as an ordinary RFQ, with rfq_batch_id set, and can quote it as a single RFQ; its best quote counts toward the batch's.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -22678,7 +22774,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetRFQsWithResponse Get RFQs
 	//
-	// List RFQs. Pass pagination cursors back unchanged. A malformed cursor or invalid creator_user_id UUID returns HTTP 400. Use user_filter=self to filter by the authenticated user.
+	// List RFQs, most recently updated first. Pass pagination cursors back unchanged. A malformed cursor or invalid creator_user_id UUID returns HTTP 400. Use user_filter=self to filter by the authenticated user.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -22687,7 +22783,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateRFQWithBodyWithResponse Create RFQ
 	//
-	//  Endpoint for creating a new RFQ. You can have a maximum of 100 open RFQs at a time. Creating one more returns 429 with code `open_rfq_limit_exceeded`; unlike request-rate limiting, retrying does not help until some of your RFQs close or expire. An RFQ on a market that is not open returns 400 with code `rfq_market_not_open`.
+	//  Endpoint for creating a new RFQ. Size it with exactly one of a contract count (`contracts` or `contracts_fp`) and a target cost (`target_cost_dollars`, or the deprecated `target_cost_centi_cents`, but not both); a request with both a count and a target cost, or with neither, returns 400. Without `replace_existing`, a subaccount can hold about 100 open RFQs and one open RFQ per market: a second open RFQ on the same market returns 409 with code `already_exists`, and creating one past the open-RFQ limit returns 429 with code `open_rfq_limit_exceeded`; unlike request-rate limiting, retrying does not help until some of your RFQs close or expire. An RFQ on a market that is not open returns 400 with code `rfq_market_not_open`. An account blocked from creating RFQs gets 403 with code `rfq_creation_blocked`, or in some cases 400 with code `invalid_parameters`.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -22696,7 +22792,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateRFQWithResponse Create RFQ
 	//
-	//  Endpoint for creating a new RFQ. You can have a maximum of 100 open RFQs at a time. Creating one more returns 429 with code `open_rfq_limit_exceeded`; unlike request-rate limiting, retrying does not help until some of your RFQs close or expire. An RFQ on a market that is not open returns 400 with code `rfq_market_not_open`.
+	//  Endpoint for creating a new RFQ. Size it with exactly one of a contract count (`contracts` or `contracts_fp`) and a target cost (`target_cost_dollars`, or the deprecated `target_cost_centi_cents`, but not both); a request with both a count and a target cost, or with neither, returns 400. Without `replace_existing`, a subaccount can hold about 100 open RFQs and one open RFQ per market: a second open RFQ on the same market returns 409 with code `already_exists`, and creating one past the open-RFQ limit returns 429 with code `open_rfq_limit_exceeded`; unlike request-rate limiting, retrying does not help until some of your RFQs close or expire. An RFQ on a market that is not open returns 400 with code `rfq_market_not_open`. An account blocked from creating RFQs gets 403 with code `rfq_creation_blocked`, or in some cases 400 with code `invalid_parameters`.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -22819,7 +22915,7 @@ type ClientWithResponsesInterface interface {
 	// | 400 | `invalid_parameters` | A field is present but unusable: an unknown cover, a `jambase_event_id` that isn't `jambase:<id>`, a `scheduled_date` that isn't YYYY-MM-DD, or a show scheduled further ahead than `max_days_ahead`. |
 	// | 404 | `not_found` | The listing source has no show with that id. |
 	// | 409 | `concert_cancellation_market_unavailable` | The request is valid but the market isn't offered: concert markets or the cover are switched off, the show is now listed on another date, has already been canceled or postponed, starts in 7 days or less (whether or not its market already exists), isn't a concert, or its market has closed. |
-	// | 429 | `concert_cancellation_market_limit_exceeded` | A daily limit on new concert markets was reached: your account's, or the one across all users. Returning an existing market never counts toward your account's limit. Retrying at once doesn't help. |
+	// | 429 | `concert_cancellation_market_limit_exceeded` | Your account's daily limit on new concert markets was reached. Returning an existing market never counts toward it. Retrying at once doesn't help. |
 	// | 429 | `too_many_requests` | Your API rate limit. This endpoint is charged against your write budget. |
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -22871,7 +22967,7 @@ type ClientWithResponsesInterface interface {
 	// | 400 | `invalid_parameters` | A field is present but unusable: an unknown cover, a `jambase_event_id` that isn't `jambase:<id>`, a `scheduled_date` that isn't YYYY-MM-DD, or a show scheduled further ahead than `max_days_ahead`. |
 	// | 404 | `not_found` | The listing source has no show with that id. |
 	// | 409 | `concert_cancellation_market_unavailable` | The request is valid but the market isn't offered: concert markets or the cover are switched off, the show is now listed on another date, has already been canceled or postponed, starts in 7 days or less (whether or not its market already exists), isn't a concert, or its market has closed. |
-	// | 429 | `concert_cancellation_market_limit_exceeded` | A daily limit on new concert markets was reached: your account's, or the one across all users. Returning an existing market never counts toward your account's limit. Retrying at once doesn't help. |
+	// | 429 | `concert_cancellation_market_limit_exceeded` | Your account's daily limit on new concert markets was reached. Returning an existing market never counts toward it. Retrying at once doesn't help. |
 	// | 429 | `too_many_requests` | Your API rate limit. This endpoint is charged against your write budget. |
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -22956,6 +23052,8 @@ type ClientWithResponsesInterface interface {
 
 	// GetEventFeeChangesWithResponse Get Event Fee Changes
 	//
+	// Endpoint for getting scheduled changes to event fee overrides that have not yet taken effect, ordered by scheduled time, latest first.
+	//
 	// Event fees are an override layered on top of the parent series' fee structure. If `fee_type_override` and `fee_multiplier_override` are null, that indicates the override is cleared.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -23026,6 +23124,7 @@ type ClientWithResponsesInterface interface {
 	// GetFCMFillsWithResponse Get FCM Fills
 	//
 	// Returns fills across the authenticated FCM's subtraders. Requires FCM member access.
+	// Each page holds up to 100 fills; pass the returned `cursor` to fetch the next page.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -23037,6 +23136,7 @@ type ClientWithResponsesInterface interface {
 	// Endpoint for FCM members to get orders for their subtraders.
 	// This endpoint requires FCM member access level. At least one of `subtrader_id` or
 	// `client_order_ids` is required; supplying both returns only the orders matching both filters.
+	// `ticker` and `event_ticker` cannot be combined; supplying both returns 400.
 	// API keys bound to a single FCM subtrader may also call this endpoint: `subtrader_id` may be
 	// omitted and defaults to the key's bound subtrader, and if supplied it must equal the bound
 	// subtrader or the request is rejected.
@@ -23320,9 +23420,9 @@ type ClientWithResponsesInterface interface {
 	// | --- | --- | --- |
 	// | 400 | `bad_request` | The body isn't valid JSON, or a field has the wrong type. |
 	// | 400 | `missing_parameters` | A required field is missing or empty. |
-	// | 400 | `invalid_parameters` | A field is present but unusable: an unknown cover or delay basis, a carrier, flight number or airport code of the wrong form, a `scheduled_date` that isn't YYYY-MM-DD, a `delayed` or `either` request without `delay_basis` and `delay_minutes`, a `cancelled` request with either of them, a `delay_minutes` that isn't a multiple of `delay_step_minutes` or is above `max_delay_minutes`, or a flight scheduled further ahead than `max_days_ahead`. |
+	// | 400 | `invalid_parameters` | A field is present but unusable: an unknown cover or delay basis, a carrier, flight number or airport code of the wrong form, a `scheduled_date` that isn't YYYY-MM-DD, a `delayed` or `either` request without `delay_basis` and `delay_minutes`, a `cancelled` request with either of them, a `delay_minutes` that isn't a multiple of `delay_step_minutes`, or, when the request would create a new market, a `delay_minutes` above `max_delay_minutes` or a `scheduled_date` two or more days past today's UTC date plus `max_days_ahead`. |
 	// | 404 | `not_found` | No such flight is scheduled on that date. |
-	// | 409 | `flight_disruption_market_unavailable` | The request is valid but the market isn't offered: flight markets or the cover are switched off, the flight leaves too soon, departs from a country that isn't offered, or its market has closed. |
+	// | 409 | `flight_disruption_market_unavailable` | The request is valid but the market isn't offered: create requests aren't accepted at all, the cover isn't offered, new flight markets are switched off (an existing open market is still returned), a new market's flight leaves too soon, leaves more than `max_days_ahead` days from now or departs from a country that isn't offered, or the flight's market has closed. |
 	// | 429 | `flight_disruption_market_limit_exceeded` | A daily limit on new flight markets was reached: your account's, or the one across all users. Returning an existing market never counts toward your account's limit. Retrying at once doesn't help. |
 	// | 429 | `too_many_requests` | Your API rate limit. This endpoint is charged against your write budget. |
 	//
@@ -23372,9 +23472,9 @@ type ClientWithResponsesInterface interface {
 	// | --- | --- | --- |
 	// | 400 | `bad_request` | The body isn't valid JSON, or a field has the wrong type. |
 	// | 400 | `missing_parameters` | A required field is missing or empty. |
-	// | 400 | `invalid_parameters` | A field is present but unusable: an unknown cover or delay basis, a carrier, flight number or airport code of the wrong form, a `scheduled_date` that isn't YYYY-MM-DD, a `delayed` or `either` request without `delay_basis` and `delay_minutes`, a `cancelled` request with either of them, a `delay_minutes` that isn't a multiple of `delay_step_minutes` or is above `max_delay_minutes`, or a flight scheduled further ahead than `max_days_ahead`. |
+	// | 400 | `invalid_parameters` | A field is present but unusable: an unknown cover or delay basis, a carrier, flight number or airport code of the wrong form, a `scheduled_date` that isn't YYYY-MM-DD, a `delayed` or `either` request without `delay_basis` and `delay_minutes`, a `cancelled` request with either of them, a `delay_minutes` that isn't a multiple of `delay_step_minutes`, or, when the request would create a new market, a `delay_minutes` above `max_delay_minutes` or a `scheduled_date` two or more days past today's UTC date plus `max_days_ahead`. |
 	// | 404 | `not_found` | No such flight is scheduled on that date. |
-	// | 409 | `flight_disruption_market_unavailable` | The request is valid but the market isn't offered: flight markets or the cover are switched off, the flight leaves too soon, departs from a country that isn't offered, or its market has closed. |
+	// | 409 | `flight_disruption_market_unavailable` | The request is valid but the market isn't offered: create requests aren't accepted at all, the cover isn't offered, new flight markets are switched off (an existing open market is still returned), a new market's flight leaves too soon, leaves more than `max_days_ahead` days from now or departs from a country that isn't offered, or the flight's market has closed. |
 	// | 429 | `flight_disruption_market_limit_exceeded` | A daily limit on new flight markets was reached: your account's, or the one across all users. Returning an existing market never counts toward your account's limit. Retrying at once doesn't help. |
 	// | 429 | `too_many_requests` | Your API rate limit. This endpoint is charged against your write budget. |
 	//
@@ -23427,9 +23527,11 @@ type ClientWithResponsesInterface interface {
 	//
 	// Returns the archive's cutoff timestamps. For positions, the cutoff is the backfill horizon; visibility in the historical API waits for a buffered, whole-event handoff.
 	//
+	// Markets, trades, fills, and orders are copied to the archive before they are removed from the live endpoints, so a record older than its cutoff can be returned by both for a time. Deduplicate when combining live and historical results.
+	//
 	// ## Cutoff fields
 	// - `market_settled_ts` : Markets that **settled** before this timestamp, and their candlesticks, must be accessed via `GET /historical/markets` and `GET /historical/markets/{ticker}/candlesticks`.
-	// - `trades_created_ts` : Trades that were **filled** before this timestamp must be accessed via `GET /historical/fills`.
+	// - `trades_created_ts` : Trades that were **filled** before this timestamp must be accessed via `GET /historical/trades` (public trades) and `GET /historical/fills` (your fills).
 	// - `orders_updated_ts` : Orders that were **canceled or fully executed** before this timestamp must be accessed via `GET /historical/orders`. Resting (active) orders are always available in `GET /portfolio/orders`.
 	// - `market_positions_last_updated_ts` : Backfill horizon for settled positions, not a guaranteed archive-visibility boundary. An event moves to `GET /historical/positions` only after its buffered handoff completes. Until then, its settled positions remain available via `GET /portfolio/positions?settlement_status=settled`. Unsettled positions remain available in `GET /portfolio/positions`.
 	//
@@ -23451,7 +23553,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetHistoricalMarketsWithResponse Get Historical Markets
 	//
-	// Endpoint for getting markets that have been archived to the historical database. Filters are mutually exclusive.
+	// Endpoint for getting markets that have been archived to the historical database. The `tickers`, `event_ticker`, `series_ticker`, and `mve_filter` filters are mutually exclusive.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -23469,7 +23571,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetMarketCandlesticksHistoricalWithResponse Get Historical Market Candlesticks
 	//
-	//  Endpoint for fetching historical candlestick data for markets that have been archived from the live data set. Time period length of each candlestick in minutes. Valid values: 1 (1 minute), 60 (1 hour), 1440 (1 day). One request can span at most 5,000 periods: if the minutes between `start_ts` and `end_ts` divided by `period_interval` exceed 5,000, the request is rejected with 400 `bad_request`. Split a longer range into several requests.
+	//  Endpoint for fetching historical candlestick data for markets that have been archived from the live data set. `period_interval` is the length of each candlestick in minutes. Valid values: 1 (1 minute), 60 (1 hour), 1440 (1 day). One request can span at most 5,000 periods: if the minutes between `start_ts` and `end_ts` divided by `period_interval` exceed 5,000, the request is rejected with 400 `bad_request`. Split a longer range into several requests.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -23488,7 +23590,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetHistoricalPositionsWithResponse Get Historical Positions
 	//
-	// Returns settled market positions after their event completes the live-to-historical handoff. Until then, settled positions remain available via `GET /portfolio/positions?settlement_status=settled`. The `market_positions_last_updated_ts` value on `GET /historical/cutoff` is the backfill horizon, not a guarantee that every older position has moved. Unsettled positions are available via `GET /portfolio/positions`.
+	// Returns settled market positions after their event completes the live-to-historical handoff. Until then, settled positions remain available via `GET /portfolio/positions?settlement_status=settled`. The `market_positions_last_updated_ts` value on `GET /historical/cutoff` is the backfill horizon, not a guarantee that every older position has moved. Unsettled positions are available via `GET /portfolio/positions`. `limit` counts events (`event_positions` entries) per page.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -23551,7 +23653,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetGameStatsWithResponse Get Game Stats
 	//
-	// Get play-by-play game statistics for a specific milestone. Supported sports: Pro Football, College Football, Pro Basketball, College Men's Basketball, College Women's Basketball, WNBA, Soccer, Pro Hockey, and Pro Baseball. Returns null for unsupported milestone types or milestones without a Sportradar ID.
+	// Get play-by-play game statistics for a specific milestone. Supported sports: Pro Football, College Football, Pro Basketball, College Men's Basketball, College Women's Basketball, WNBA, Soccer, Pro Hockey, and Pro Baseball. The response is an empty object, with `pbp` omitted, when no play-by-play is available for the milestone, for example an unsupported milestone type or a game whose data provider supplies no play-by-play.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -23619,7 +23721,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// - Accepts up to 100 market tickers per request
 	// - The request may cover at most 10,000 candlestick periods in total: the minutes between `start_ts` and `end_ts`, divided by `period_interval`, multiplied by the number of tickers. A larger request is rejected with 400 `bad_request` (the `details` field gives the requested and maximum counts) even if fewer candlesticks exist; the response is never truncated
-	// - Returns candlesticks grouped by market_id
+	// - Returns one entry per market, identified by `market_ticker`, in no guaranteed order. A ticker that does not match any market is left out of the response
+	// - `start_ts` and `end_ts` must be in seconds; millisecond values are rejected with 400 `bad_request`
 	// - Optionally includes a synthetic initial candlestick for price continuity (see `include_latest_before_start` parameter)
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -23685,7 +23788,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetMultivariateEventCollectionsWithResponse Get Multivariate Event Collections
 	//
-	//  Endpoint for getting data about multivariate event collections.
+	//  Endpoint for getting data about multivariate event collections, latest open date first.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -23721,7 +23824,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetBalanceWithResponse Get Balance
 	//
-	// Returns the balance and portfolio value for a member. Both values include all exchange indexes unless `exchange_index` is provided. Pass `subaccount` to use a subaccount instead of the primary account. This endpoint also accepts API keys with the 'read::portfolio_balance' scope.
+	// Returns the balance and portfolio value for a member. Both values include all exchange indexes unless `exchange_index` is provided. Pass `subaccount` to use a subaccount instead of the primary account. When `exchange_index` is provided and `subaccount` is omitted, `balance` is that exchange index's balance summed across all subaccounts (the matching `balance_breakdown` entry); pass `subaccount=0` for the primary account's balance on that index. An API key restricted to a subaccount always reads that subaccount: with `exchange_index` its `balance` is that subaccount's balance on the index, and `balance_breakdown` is omitted. This endpoint also accepts API keys with the 'read::portfolio_balance' scope.
 	//
 	// For per-subaccount balances, use `GET /portfolio/subaccounts/balances`. It returns existing subaccount and exchange index pairs, so its entry count can differ from `balance_breakdown`. The breakdown uses portfolio valuation snapshots; separate requests may reflect different stages of transfer processing.
 	//
@@ -23753,7 +23856,7 @@ type ClientWithResponsesInterface interface {
 
 	// CancelAllOrdersWithResponse Cancel All Orders
 	//
-	// Cancels all resting event-market orders for the authenticated Direct member across every exchange shard. If `subaccount` is omitted, matching orders may come from any subaccount. If it is provided, only orders for that subaccount are eligible. Newly placed orders may also be cancelled during the minute after the request.
+	// Cancels all resting event-market orders for the authenticated Direct member across every exchange shard. If `subaccount` is omitted, matching orders may come from any subaccount. If it is provided, only orders for that subaccount are eligible. The request repeats its cancellation pass until a pass finds nothing left to cancel or it reaches a fixed limit on passes, so orders placed while it is in progress may also be cancelled. A `204` does not prove that no orders are resting, because if the final pass still cancelled orders, or orders were placed after it, some can remain. List your resting orders afterwards if you need to be sure.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -23929,7 +24032,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetIntraExchangeInstanceTransfersWithResponse Get Intra Account Transfers
 	//
-	// Endpoint for fetching intra-exchange account transfer history.
+	// Endpoint for fetching intra-exchange account transfer history, newest first.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -23956,7 +24059,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateOrderGroupWithBodyWithResponse Create Order Group
 	//
-	//  Creates a new order group with a contracts limit measured over a rolling 15-second window. Users can have up to 100,000 order groups at a time. When the limit is hit, all orders in the group are cancelled and no new orders can be placed until reset.
+	//  Creates a new order group with a contracts limit measured over a rolling window. The window is 15 seconds in production and 3 seconds on demo; a group created with `exchange_index` 4 uses 3 seconds in both. Users can have up to 100,000 order groups at a time on each exchange index. When the contracts matched in the window exceed the limit, the group is triggered: all orders in the group are cancelled and no new orders can be placed in it until it is reset.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -23965,7 +24068,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateOrderGroupWithResponse Create Order Group
 	//
-	//  Creates a new order group with a contracts limit measured over a rolling 15-second window. Users can have up to 100,000 order groups at a time. When the limit is hit, all orders in the group are cancelled and no new orders can be placed until reset.
+	//  Creates a new order group with a contracts limit measured over a rolling window. The window is 15 seconds in production and 3 seconds on demo; a group created with `exchange_index` 4 uses 3 seconds in both. Users can have up to 100,000 order groups at a time on each exchange index. When the contracts matched in the window exceed the limit, the group is triggered: all orders in the group are cancelled and no new orders can be placed in it until it is reset.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -23983,7 +24086,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetOrderGroupWithResponse Get Order Group
 	//
-	//  Retrieves details for a single order group including all order IDs and auto-cancel status.
+	//  Retrieves details for a single order group, including the IDs of its resting orders and whether the group is currently triggered (`is_auto_cancel_enabled`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -23992,7 +24095,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateOrderGroupLimitWithBodyWithResponse Update Order Group Limit
 	//
-	//  Updates the order group contracts limit (rolling 15-second window). If the updated limit would immediately trigger the group, all orders in the group are canceled and the group is triggered.
+	//  Updates the order group contracts limit, which is measured over the rolling window described under Create Order Group. If the updated limit would immediately trigger the group, all orders in the group are canceled and the group is triggered.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -24001,7 +24104,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateOrderGroupLimitWithResponse Update Order Group Limit
 	//
-	//  Updates the order group contracts limit (rolling 15-second window). If the updated limit would immediately trigger the group, all orders in the group are canceled and the group is triggered.
+	//  Updates the order group contracts limit, which is measured over the rolling window described under Create Order Group. If the updated limit would immediately trigger the group, all orders in the group are canceled and the group is triggered.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -24010,7 +24113,7 @@ type ClientWithResponsesInterface interface {
 
 	// ResetOrderGroupWithBodyWithResponse Reset Order Group
 	//
-	//  Resets the order group's matched contracts counter to zero, allowing new orders to be placed again after the limit was hit.
+	//  Resets the order group's matched contracts counter to zero, allowing new orders to be placed again after the limit was exceeded.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -24019,7 +24122,7 @@ type ClientWithResponsesInterface interface {
 
 	// ResetOrderGroupWithResponse Reset Order Group
 	//
-	//  Resets the order group's matched contracts counter to zero, allowing new orders to be placed again after the limit was hit.
+	//  Resets the order group's matched contracts counter to zero, allowing new orders to be placed again after the limit was exceeded.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -24046,7 +24149,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetOrdersWithResponse Get Orders
 	//
-	// Restricts the response to orders that have a certain status: resting, canceled, or executed.
+	// Endpoint for listing your orders, newest first by creation time. Use `status` to restrict the response to orders that are `resting`, `canceled`, or `executed`. `ticker` and `event_ticker` cannot be combined, and `min_ts` and `max_ts` filter on the order's creation time.
 	// Orders that have been canceled or fully executed before the historical cutoff are only available via `GET /historical/orders`. Resting orders will always be available through this endpoint. See [Historical Data](https://docs.kalshi.com/getting_started/historical_data) for details.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -24056,7 +24159,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetOrderQueuePositionsWithResponse Get Queue Positions for Orders
 	//
-	//  Endpoint for getting queue positions for all resting orders. Queue position represents the number of contracts that need to be matched before an order receives a partial or full match, determined using price-time priority.
+	//  Endpoint for getting queue positions for the resting orders of one subaccount in the given markets. Exactly one of `market_tickers` or `event_ticker` is required; sending both or neither returns `400`. Queue position is the number of contracts currently resting ahead of an order on the same side at the same price, by price-time priority. Orders at better prices are not counted, and the number falls when orders ahead are filled or canceled.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -24074,7 +24177,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetOrderQueuePositionWithResponse Get Order Queue Position
 	//
-	//  Endpoint for getting an order's queue position in the order book. This represents the amount of orders that need to be matched before this order receives a partial or full match. Queue position is determined using a price-time priority.
+	//  Endpoint for getting an order's queue position in the order book. This is the number of contracts currently resting ahead of it on the same side at the same price, by price-time priority. Orders at better prices are not counted, and the number falls when orders ahead are filled or canceled. An order that is no longer resting, such as a canceled one, still returns `200` with the contracts resting ahead of the place it held, which can be `0.00`, for as long as the order remains in the live data set; check the order's `status` to tell whether it is still resting. Once a canceled or fully executed order has been archived and removed from the live endpoints, this endpoint returns `404` for it. See [Historical Data](https://docs.kalshi.com/getting_started/historical_data) for details.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -24089,7 +24192,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Use `count_filter=position` for non-zero net holdings, including closed, unsettled markets. Without a count filter, results may include fully exited positions with trading history, realized P&L or fees.
 	//
+	// Pages are counted in events: `limit` caps the number of `event_positions` entries, and every market position of those events that matches the other filters is returned, so `market_positions` can hold more than `limit` entries. Each `event_positions` entry aggregates the event's market positions that match the other filters, such as `count_filter` and `settlement_status`, rather than everything ever traded in the event. `ticker` then narrows `market_positions` to that market without changing the `event_positions` entry: with `count_filter=position`, for example, the event totals leave out the fees and realized P&L of markets in the event that have been fully exited.
+	//
+	// When both `ticker` and `event_ticker` are supplied, `ticker` takes precedence and `event_ticker` is ignored: `ticker` selects the event the market belongs to, even when `event_ticker` names a different event. The returned rows still depend on matching positions. The `event_positions` entry is present only when at least one market position in that event matches the other filters, and `market_positions` holds the requested market's row only when that market's own position matches them. With `count_filter=position`, for example, a fully exited market with a sibling market still held returns the event entry and an empty `market_positions`; when nothing in the event matches, both lists are empty.
+	//
 	// Registered partners may also use a user OAuth access token with the explicitly granted read::compliance_partner scope.
+	//
+	// Available to direct member accounts. FCM member accounts receive 403 with code `permission_denied` here and use `GET /fcm/positions` instead.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -24217,7 +24326,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetSubaccountTransfersWithResponse Get Subaccount Transfers
 	//
-	// Gets a paginated list of all transfers between subaccounts for the authenticated user.
+	// Gets a paginated list of all transfers between subaccounts for the authenticated user, newest first.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -24226,7 +24335,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetPortfolioRestingOrderTotalValueWithResponse Get Total Resting Order Value
 	//
-	//  Endpoint for getting the total value, in cents, of resting orders. This endpoint is only intended for use by FCM members (rare). Note: If you're uncertain about this endpoint, it likely does not apply to you.
+	//  Endpoint for getting the total value of resting orders, in total and per exchange index. Available to FCM member accounts only (rare); other accounts receive 403 with code `permission_denied`. Note: If you're uncertain about this endpoint, it likely does not apply to you.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -24304,6 +24413,8 @@ type ClientWithResponsesInterface interface {
 
 	// GetSeriesFeeChangesWithResponse Get Series Fee Changes
 	//
+	// Endpoint for getting scheduled changes to series fees, ordered by scheduled time, latest first. By default only changes that have not yet taken effect are returned; set `show_historical=true` to also return changes that have already taken effect.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /series/fee_changes (the `GetSeriesFeeChanges` operationId).
@@ -24320,7 +24431,9 @@ type ClientWithResponsesInterface interface {
 
 	// GetMarketCandlesticksByEventWithResponse Get Event Candlesticks
 	//
-	//  End-point for returning aggregated data across all markets corresponding to an event.
+	// Endpoint for returning candlesticks for every market in an event. `market_candlesticks` holds one array of candlesticks per market, in the same order as `market_tickers`.
+	//
+	// One response covers at most 5,000 candlestick periods in total across the event's markets. A larger request is not rejected: the range is cut short at the end, and `adjusted_end_ts` gives the end timestamp that was used. `start_ts` and `end_ts` must be in seconds; millisecond values are rejected with 400 `bad_request`.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -24331,6 +24444,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// Endpoint for getting the historical raw and formatted forecast numbers for an event at specific percentiles.
 	//
+	// `start_ts` and `end_ts` are Unix timestamps in seconds. A value too large to be a timestamp in seconds is read as milliseconds and truncated to whole seconds. After that, both must fall on a whole minute, or on a multiple of 5 seconds when `period_interval` is 0, `end_ts` must not be before `start_ts`, and the range between them may span at most 5,000 periods. A request that breaks any of these rules is rejected with 400.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /series/{series_ticker}/events/{ticker}/forecast_percentile_history (the `GetEventForecastPercentilesHistory` operationId).
@@ -24338,7 +24453,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetMarketCandlesticksWithResponse Get Market Candlesticks
 	//
-	// Time period length of each candlestick in minutes. Valid values: 1 (1 minute), 60 (1 hour), 1440 (1 day).
+	// Endpoint for getting candlestick (open, high, low, close) data for a market. `period_interval` sets the length of each candlestick in minutes: 1 (1 minute), 60 (1 hour) or 1440 (1 day).
 	// Candlesticks for markets that settled before the historical cutoff are only available via `GET /historical/markets/{ticker}/candlesticks`. See [Historical Data](https://docs.kalshi.com/getting_started/historical_data) for details.
 	//
 	// One request can span at most 5,000 periods. If the minutes between `start_ts` and `end_ts` divided by `period_interval` exceed 5,000, the request is rejected with 400 `bad_request` and the `details` field gives the requested and maximum counts. For example, 1-minute candlesticks are limited to about 3.5 days per request; split a longer range into several requests. `start_ts` and `end_ts` must be in seconds; millisecond values are rejected with 400 `bad_request`.
@@ -24352,7 +24467,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetStructuredTargetsWithResponse Get Structured Targets
 	//
-	// Page size (min: 1, max: 2000)
+	// Endpoint for listing structured targets, with optional filters by ID, type and competition. Without `ids`, results are paginated: `page_size` sets the page size (max 2000, default 100), and the response `cursor` is passed back as `cursor` to get the next page. With `ids`, every matching target is returned in one response with no `cursor`, and `type`, `competition`, `page_size` and `cursor` are not applied.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -24427,7 +24542,7 @@ type ClientWithResponsesInterface interface {
 	// | 400 | `missing_parameters` | A required field is missing or empty. |
 	// | 400 | `invalid_parameters` | A field is present but unusable, or the request can't define a market: a latitude or hour out of range, an `end_hour` not after `start_hour` on one day, an `end_date` other than `date` or the day after it, a window across midnight, in `timezone` or at the location, longer than 24 hours, an unknown variable or strike type, thresholds that don't fit the strike type or the variable's range, a location outside NOAA MRMS coverage, an unknown time zone, a window that doesn't start and end on whole UTC hours, has already ended or starts more than 365 days out, or an hour that a clock change skips or repeats in `timezone`. |
 	// | 409 | `weather_point_market_unavailable` | The request is valid but the market isn't offered: the variable isn't offered at that location, the market's grid cell is entirely over open water or outside US land, the window starts in less than 6 hours (15 minutes on demo), the market's window crosses midnight in the location's time zone where `max_window_days` is 1, or the location's time zone can't be determined. |
-	// | 429 | `weather_point_market_limit_exceeded` | A creation limit was reached: the daily limit on new weather markets for your account, the daily limit across all users, or 40 markets for one variable, location and window. Returning an existing market never counts toward your account's limit. Retrying at once doesn't help. |
+	// | 429 | `weather_point_market_limit_exceeded` | A creation limit was reached: the daily limit on new weather markets for your account, or the limit on markets for one variable, location and window. Returning an existing market never counts toward your account's limit. Retrying at once doesn't help. |
 	// | 429 | `too_many_requests` | Your API rate limit. This endpoint is charged against your write budget. |
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -24494,7 +24609,7 @@ type ClientWithResponsesInterface interface {
 	// | 400 | `missing_parameters` | A required field is missing or empty. |
 	// | 400 | `invalid_parameters` | A field is present but unusable, or the request can't define a market: a latitude or hour out of range, an `end_hour` not after `start_hour` on one day, an `end_date` other than `date` or the day after it, a window across midnight, in `timezone` or at the location, longer than 24 hours, an unknown variable or strike type, thresholds that don't fit the strike type or the variable's range, a location outside NOAA MRMS coverage, an unknown time zone, a window that doesn't start and end on whole UTC hours, has already ended or starts more than 365 days out, or an hour that a clock change skips or repeats in `timezone`. |
 	// | 409 | `weather_point_market_unavailable` | The request is valid but the market isn't offered: the variable isn't offered at that location, the market's grid cell is entirely over open water or outside US land, the window starts in less than 6 hours (15 minutes on demo), the market's window crosses midnight in the location's time zone where `max_window_days` is 1, or the location's time zone can't be determined. |
-	// | 429 | `weather_point_market_limit_exceeded` | A creation limit was reached: the daily limit on new weather markets for your account, the daily limit across all users, or 40 markets for one variable, location and window. Returning an existing market never counts toward your account's limit. Retrying at once doesn't help. |
+	// | 429 | `weather_point_market_limit_exceeded` | A creation limit was reached: the daily limit on new weather markets for your account, or the limit on markets for one variable, location and window. Returning an existing market never counts toward your account's limit. Retrying at once doesn't help. |
 	// | 429 | `too_many_requests` | Your API rate limit. This endpoint is charged against your write budget. |
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -24843,6 +24958,10 @@ type GetBlockTradeProposalsResponse2 struct {
 	JSON400 *BadRequestError
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *UnauthorizedError
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ForbiddenError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitError
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerError
 }
@@ -24860,6 +24979,16 @@ func (r GetBlockTradeProposalsResponse2) GetJSON400() *BadRequestError {
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r GetBlockTradeProposalsResponse2) GetJSON401() *UnauthorizedError {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetBlockTradeProposalsResponse2) GetJSON403() *ForbiddenError {
+	return r.JSON403
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetBlockTradeProposalsResponse2) GetJSON429() *RateLimitError {
+	return r.JSON429
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -24907,6 +25036,8 @@ type ProposeBlockTradeResponse2 struct {
 	JSON401 *UnauthorizedError
 	// JSON403 the response for an HTTP 403 `application/json` response
 	JSON403 *ForbiddenError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitError
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerError
 }
@@ -24929,6 +25060,11 @@ func (r ProposeBlockTradeResponse2) GetJSON401() *UnauthorizedError {
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
 func (r ProposeBlockTradeResponse2) GetJSON403() *ForbiddenError {
 	return r.JSON403
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r ProposeBlockTradeResponse2) GetJSON429() *RateLimitError {
+	return r.JSON429
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -24972,8 +25108,14 @@ type CancelBlockTradeProposalResponse struct {
 	JSON400 *BadRequestError
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *UnauthorizedError
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ForbiddenError
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFoundError
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *ConflictError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitError
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerError
 }
@@ -24988,9 +25130,24 @@ func (r CancelBlockTradeProposalResponse) GetJSON401() *UnauthorizedError {
 	return r.JSON401
 }
 
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r CancelBlockTradeProposalResponse) GetJSON403() *ForbiddenError {
+	return r.JSON403
+}
+
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r CancelBlockTradeProposalResponse) GetJSON404() *NotFoundError {
 	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r CancelBlockTradeProposalResponse) GetJSON409() *ConflictError {
+	return r.JSON409
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r CancelBlockTradeProposalResponse) GetJSON429() *RateLimitError {
+	return r.JSON429
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -25034,8 +25191,14 @@ type AcceptBlockTradeProposalResponse struct {
 	JSON400 *BadRequestError
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *UnauthorizedError
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ForbiddenError
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFoundError
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *ConflictError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitError
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerError
 }
@@ -25050,9 +25213,24 @@ func (r AcceptBlockTradeProposalResponse) GetJSON401() *UnauthorizedError {
 	return r.JSON401
 }
 
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r AcceptBlockTradeProposalResponse) GetJSON403() *ForbiddenError {
+	return r.JSON403
+}
+
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r AcceptBlockTradeProposalResponse) GetJSON404() *NotFoundError {
 	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r AcceptBlockTradeProposalResponse) GetJSON409() *ConflictError {
+	return r.JSON409
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r AcceptBlockTradeProposalResponse) GetJSON429() *RateLimitError {
+	return r.JSON429
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -25096,10 +25274,14 @@ type RejectBlockTradeProposalResponse struct {
 	JSON400 *BadRequestError
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *UnauthorizedError
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ForbiddenError
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFoundError
 	// JSON409 the response for an HTTP 409 `application/json` response
 	JSON409 *ConflictError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitError
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerError
 }
@@ -25114,6 +25296,11 @@ func (r RejectBlockTradeProposalResponse) GetJSON401() *UnauthorizedError {
 	return r.JSON401
 }
 
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r RejectBlockTradeProposalResponse) GetJSON403() *ForbiddenError {
+	return r.JSON403
+}
+
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r RejectBlockTradeProposalResponse) GetJSON404() *NotFoundError {
 	return r.JSON404
@@ -25122,6 +25309,11 @@ func (r RejectBlockTradeProposalResponse) GetJSON404() *NotFoundError {
 // GetJSON409 returns the response for an HTTP 409 `application/json` response
 func (r RejectBlockTradeProposalResponse) GetJSON409() *ConflictError {
 	return r.JSON409
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r RejectBlockTradeProposalResponse) GetJSON429() *RateLimitError {
+	return r.JSON429
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -25165,6 +25357,10 @@ type GetCommunicationsIDResponse2 struct {
 	JSON200 *GetCommunicationsIDResponse
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *UnauthorizedError
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ForbiddenError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitError
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerError
 }
@@ -25177,6 +25373,16 @@ func (r GetCommunicationsIDResponse2) GetJSON200() *GetCommunicationsIDResponse 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r GetCommunicationsIDResponse2) GetJSON401() *UnauthorizedError {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetCommunicationsIDResponse2) GetJSON403() *ForbiddenError {
+	return r.JSON403
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetCommunicationsIDResponse2) GetJSON429() *RateLimitError {
+	return r.JSON429
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -25222,6 +25428,10 @@ type GetQuotesResponse2 struct {
 	JSON400 *BadRequestError
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *UnauthorizedError
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ForbiddenError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitError
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerError
 }
@@ -25239,6 +25449,16 @@ func (r GetQuotesResponse2) GetJSON400() *BadRequestError {
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r GetQuotesResponse2) GetJSON401() *UnauthorizedError {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetQuotesResponse2) GetJSON403() *ForbiddenError {
+	return r.JSON403
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetQuotesResponse2) GetJSON429() *RateLimitError {
+	return r.JSON429
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -25289,8 +25509,12 @@ type CreateQuoteResponse2 struct {
 	JSON400 *BadRequestError
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *UnauthorizedError
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ForbiddenError
 	// JSON409 the response for an HTTP 409 `application/json` response
 	JSON409 *CreateQuoteConflict
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitError
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerError
 	// Headers409 the parsed response headers for an HTTP 409 response
@@ -25312,9 +25536,19 @@ func (r CreateQuoteResponse2) GetJSON401() *UnauthorizedError {
 	return r.JSON401
 }
 
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r CreateQuoteResponse2) GetJSON403() *ForbiddenError {
+	return r.JSON403
+}
+
 // GetJSON409 returns the response for an HTTP 409 `application/json` response
 func (r CreateQuoteResponse2) GetJSON409() *CreateQuoteConflict {
 	return r.JSON409
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r CreateQuoteResponse2) GetJSON429() *RateLimitError {
+	return r.JSON429
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -25420,8 +25654,12 @@ type DeleteQuoteResponse struct {
 	JSON400 *BadRequestError
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *UnauthorizedError
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ForbiddenError
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFoundError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitError
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerError
 }
@@ -25436,9 +25674,19 @@ func (r DeleteQuoteResponse) GetJSON401() *UnauthorizedError {
 	return r.JSON401
 }
 
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DeleteQuoteResponse) GetJSON403() *ForbiddenError {
+	return r.JSON403
+}
+
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r DeleteQuoteResponse) GetJSON404() *NotFoundError {
 	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r DeleteQuoteResponse) GetJSON429() *RateLimitError {
+	return r.JSON429
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -25484,8 +25732,12 @@ type GetQuoteResponse2 struct {
 	JSON400 *BadRequestError
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *UnauthorizedError
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ForbiddenError
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFoundError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitError
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerError
 }
@@ -25505,9 +25757,19 @@ func (r GetQuoteResponse2) GetJSON401() *UnauthorizedError {
 	return r.JSON401
 }
 
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetQuoteResponse2) GetJSON403() *ForbiddenError {
+	return r.JSON403
+}
+
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r GetQuoteResponse2) GetJSON404() *NotFoundError {
 	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetQuoteResponse2) GetJSON429() *RateLimitError {
+	return r.JSON429
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -25551,8 +25813,12 @@ type AcceptQuoteResponse struct {
 	JSON400 *BadRequestError
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *UnauthorizedError
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ForbiddenError
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFoundError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitError
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerError
 }
@@ -25567,9 +25833,19 @@ func (r AcceptQuoteResponse) GetJSON401() *UnauthorizedError {
 	return r.JSON401
 }
 
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r AcceptQuoteResponse) GetJSON403() *ForbiddenError {
+	return r.JSON403
+}
+
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r AcceptQuoteResponse) GetJSON404() *NotFoundError {
 	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r AcceptQuoteResponse) GetJSON429() *RateLimitError {
+	return r.JSON429
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -25613,8 +25889,12 @@ type ConfirmQuoteResponse struct {
 	JSON400 *BadRequestError
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *UnauthorizedError
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ForbiddenError
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFoundError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitError
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerError
 }
@@ -25629,9 +25909,19 @@ func (r ConfirmQuoteResponse) GetJSON401() *UnauthorizedError {
 	return r.JSON401
 }
 
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ConfirmQuoteResponse) GetJSON403() *ForbiddenError {
+	return r.JSON403
+}
+
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r ConfirmQuoteResponse) GetJSON404() *NotFoundError {
 	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r ConfirmQuoteResponse) GetJSON429() *RateLimitError {
+	return r.JSON429
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -25677,6 +25967,10 @@ type GetRFQBatchesResponse2 struct {
 	JSON400 *BadRequestError
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *UnauthorizedError
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ForbiddenError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitError
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerError
 }
@@ -25694,6 +25988,16 @@ func (r GetRFQBatchesResponse2) GetJSON400() *BadRequestError {
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r GetRFQBatchesResponse2) GetJSON401() *UnauthorizedError {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetRFQBatchesResponse2) GetJSON403() *ForbiddenError {
+	return r.JSON403
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetRFQBatchesResponse2) GetJSON429() *RateLimitError {
+	return r.JSON429
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -25743,6 +26047,8 @@ type CreateRFQBatchResponse2 struct {
 	JSON403 *ForbiddenError
 	// JSON409 the response for an HTTP 409 `application/json` response
 	JSON409 *ConflictError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *ErrorResponse
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerError
 }
@@ -25770,6 +26076,11 @@ func (r CreateRFQBatchResponse2) GetJSON403() *ForbiddenError {
 // GetJSON409 returns the response for an HTTP 409 `application/json` response
 func (r CreateRFQBatchResponse2) GetJSON409() *ConflictError {
 	return r.JSON409
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r CreateRFQBatchResponse2) GetJSON429() *ErrorResponse {
+	return r.JSON429
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -25813,8 +26124,12 @@ type DeleteRFQBatchResponse struct {
 	JSON400 *BadRequestError
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *UnauthorizedError
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ForbiddenError
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFoundError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitError
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerError
 }
@@ -25829,9 +26144,19 @@ func (r DeleteRFQBatchResponse) GetJSON401() *UnauthorizedError {
 	return r.JSON401
 }
 
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DeleteRFQBatchResponse) GetJSON403() *ForbiddenError {
+	return r.JSON403
+}
+
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r DeleteRFQBatchResponse) GetJSON404() *NotFoundError {
 	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r DeleteRFQBatchResponse) GetJSON429() *RateLimitError {
+	return r.JSON429
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -25877,8 +26202,12 @@ type GetRFQBatchResponse2 struct {
 	JSON400 *BadRequestError
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *UnauthorizedError
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ForbiddenError
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFoundError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitError
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerError
 }
@@ -25898,9 +26227,19 @@ func (r GetRFQBatchResponse2) GetJSON401() *UnauthorizedError {
 	return r.JSON401
 }
 
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetRFQBatchResponse2) GetJSON403() *ForbiddenError {
+	return r.JSON403
+}
+
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r GetRFQBatchResponse2) GetJSON404() *NotFoundError {
 	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetRFQBatchResponse2) GetJSON429() *RateLimitError {
+	return r.JSON429
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -25952,6 +26291,8 @@ type AcceptRFQBatchResponse2 struct {
 	JSON404 *NotFoundError
 	// JSON409 the response for an HTTP 409 `application/json` response
 	JSON409 *ConflictError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitError
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerError
 }
@@ -25984,6 +26325,11 @@ func (r AcceptRFQBatchResponse2) GetJSON404() *NotFoundError {
 // GetJSON409 returns the response for an HTTP 409 `application/json` response
 func (r AcceptRFQBatchResponse2) GetJSON409() *ConflictError {
 	return r.JSON409
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r AcceptRFQBatchResponse2) GetJSON429() *RateLimitError {
+	return r.JSON429
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -26033,6 +26379,8 @@ type GetRFQBatchBestQuotesResponse2 struct {
 	JSON403 *ForbiddenError
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFoundError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitError
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerError
 }
@@ -26060,6 +26408,11 @@ func (r GetRFQBatchBestQuotesResponse2) GetJSON403() *ForbiddenError {
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r GetRFQBatchBestQuotesResponse2) GetJSON404() *NotFoundError {
 	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetRFQBatchBestQuotesResponse2) GetJSON429() *RateLimitError {
+	return r.JSON429
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -26105,8 +26458,12 @@ type GetRFQBatchQuotesResponse2 struct {
 	JSON400 *BadRequestError
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *UnauthorizedError
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ForbiddenError
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFoundError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitError
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerError
 }
@@ -26126,9 +26483,19 @@ func (r GetRFQBatchQuotesResponse2) GetJSON401() *UnauthorizedError {
 	return r.JSON401
 }
 
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetRFQBatchQuotesResponse2) GetJSON403() *ForbiddenError {
+	return r.JSON403
+}
+
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r GetRFQBatchQuotesResponse2) GetJSON404() *NotFoundError {
 	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetRFQBatchQuotesResponse2) GetJSON429() *RateLimitError {
+	return r.JSON429
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -26185,6 +26552,8 @@ type CreateRFQBatchQuoteResponse2 struct {
 	JSON404 *NotFoundError
 	// JSON409 the response for an HTTP 409 `application/json` response
 	JSON409 *CreateQuoteConflict
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitError
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerError
 	// Headers409 the parsed response headers for an HTTP 409 response
@@ -26219,6 +26588,11 @@ func (r CreateRFQBatchQuoteResponse2) GetJSON404() *NotFoundError {
 // GetJSON409 returns the response for an HTTP 409 `application/json` response
 func (r CreateRFQBatchQuoteResponse2) GetJSON409() *CreateQuoteConflict {
 	return r.JSON409
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r CreateRFQBatchQuoteResponse2) GetJSON429() *RateLimitError {
+	return r.JSON429
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -26262,8 +26636,12 @@ type DeleteRFQBatchQuoteResponse struct {
 	JSON400 *BadRequestError
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *UnauthorizedError
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ForbiddenError
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFoundError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitError
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerError
 }
@@ -26278,9 +26656,19 @@ func (r DeleteRFQBatchQuoteResponse) GetJSON401() *UnauthorizedError {
 	return r.JSON401
 }
 
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DeleteRFQBatchQuoteResponse) GetJSON403() *ForbiddenError {
+	return r.JSON403
+}
+
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r DeleteRFQBatchQuoteResponse) GetJSON404() *NotFoundError {
 	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r DeleteRFQBatchQuoteResponse) GetJSON429() *RateLimitError {
+	return r.JSON429
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -26324,10 +26712,14 @@ type ConfirmRFQBatchQuoteResponse struct {
 	JSON400 *BadRequestError
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *UnauthorizedError
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ForbiddenError
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFoundError
 	// JSON409 the response for an HTTP 409 `application/json` response
 	JSON409 *ConflictError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitError
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerError
 }
@@ -26342,6 +26734,11 @@ func (r ConfirmRFQBatchQuoteResponse) GetJSON401() *UnauthorizedError {
 	return r.JSON401
 }
 
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ConfirmRFQBatchQuoteResponse) GetJSON403() *ForbiddenError {
+	return r.JSON403
+}
+
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r ConfirmRFQBatchQuoteResponse) GetJSON404() *NotFoundError {
 	return r.JSON404
@@ -26350,6 +26747,11 @@ func (r ConfirmRFQBatchQuoteResponse) GetJSON404() *NotFoundError {
 // GetJSON409 returns the response for an HTTP 409 `application/json` response
 func (r ConfirmRFQBatchQuoteResponse) GetJSON409() *ConflictError {
 	return r.JSON409
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r ConfirmRFQBatchQuoteResponse) GetJSON429() *RateLimitError {
+	return r.JSON429
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -26395,6 +26797,10 @@ type GetRFQsResponse2 struct {
 	JSON400 *BadRequestError
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *UnauthorizedError
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ForbiddenError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitError
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerError
 }
@@ -26412,6 +26818,16 @@ func (r GetRFQsResponse2) GetJSON400() *BadRequestError {
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r GetRFQsResponse2) GetJSON401() *UnauthorizedError {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetRFQsResponse2) GetJSON403() *ForbiddenError {
+	return r.JSON403
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetRFQsResponse2) GetJSON429() *RateLimitError {
+	return r.JSON429
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -26457,6 +26873,8 @@ type CreateRFQResponse2 struct {
 	JSON400 *BadRequestError
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *UnauthorizedError
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ForbiddenError
 	// JSON409 the response for an HTTP 409 `application/json` response
 	JSON409 *ConflictError
 	// JSON429 the response for an HTTP 429 `application/json` response
@@ -26478,6 +26896,11 @@ func (r CreateRFQResponse2) GetJSON400() *BadRequestError {
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r CreateRFQResponse2) GetJSON401() *UnauthorizedError {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r CreateRFQResponse2) GetJSON403() *ForbiddenError {
+	return r.JSON403
 }
 
 // GetJSON409 returns the response for an HTTP 409 `application/json` response
@@ -26531,8 +26954,12 @@ type DeleteRFQResponse struct {
 	JSON400 *BadRequestError
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *UnauthorizedError
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ForbiddenError
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFoundError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitError
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerError
 }
@@ -26547,9 +26974,19 @@ func (r DeleteRFQResponse) GetJSON401() *UnauthorizedError {
 	return r.JSON401
 }
 
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DeleteRFQResponse) GetJSON403() *ForbiddenError {
+	return r.JSON403
+}
+
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r DeleteRFQResponse) GetJSON404() *NotFoundError {
 	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r DeleteRFQResponse) GetJSON429() *RateLimitError {
+	return r.JSON429
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -26595,8 +27032,12 @@ type GetRFQResponse2 struct {
 	JSON400 *BadRequestError
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *UnauthorizedError
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ForbiddenError
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFoundError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitError
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerError
 }
@@ -26616,9 +27057,19 @@ func (r GetRFQResponse2) GetJSON401() *UnauthorizedError {
 	return r.JSON401
 }
 
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetRFQResponse2) GetJSON403() *ForbiddenError {
+	return r.JSON403
+}
+
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r GetRFQResponse2) GetJSON404() *NotFoundError {
 	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetRFQResponse2) GetJSON429() *RateLimitError {
+	return r.JSON429
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -26662,8 +27113,12 @@ type DeleteRFQQuoteResponse struct {
 	JSON400 *BadRequestError
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *UnauthorizedError
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ForbiddenError
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFoundError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitError
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerError
 }
@@ -26678,9 +27133,19 @@ func (r DeleteRFQQuoteResponse) GetJSON401() *UnauthorizedError {
 	return r.JSON401
 }
 
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DeleteRFQQuoteResponse) GetJSON403() *ForbiddenError {
+	return r.JSON403
+}
+
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r DeleteRFQQuoteResponse) GetJSON404() *NotFoundError {
 	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r DeleteRFQQuoteResponse) GetJSON429() *RateLimitError {
+	return r.JSON429
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -26726,8 +27191,12 @@ type GetRFQQuoteResponse struct {
 	JSON400 *BadRequestError
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *UnauthorizedError
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ForbiddenError
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFoundError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitError
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerError
 }
@@ -26747,9 +27216,19 @@ func (r GetRFQQuoteResponse) GetJSON401() *UnauthorizedError {
 	return r.JSON401
 }
 
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetRFQQuoteResponse) GetJSON403() *ForbiddenError {
+	return r.JSON403
+}
+
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r GetRFQQuoteResponse) GetJSON404() *NotFoundError {
 	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetRFQQuoteResponse) GetJSON429() *RateLimitError {
+	return r.JSON429
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -26793,8 +27272,12 @@ type AcceptRFQQuoteResponse struct {
 	JSON400 *BadRequestError
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *UnauthorizedError
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ForbiddenError
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFoundError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitError
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerError
 }
@@ -26809,9 +27292,19 @@ func (r AcceptRFQQuoteResponse) GetJSON401() *UnauthorizedError {
 	return r.JSON401
 }
 
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r AcceptRFQQuoteResponse) GetJSON403() *ForbiddenError {
+	return r.JSON403
+}
+
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r AcceptRFQQuoteResponse) GetJSON404() *NotFoundError {
 	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r AcceptRFQQuoteResponse) GetJSON429() *RateLimitError {
+	return r.JSON429
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -26855,8 +27348,12 @@ type ConfirmRFQQuoteResponse struct {
 	JSON400 *BadRequestError
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *UnauthorizedError
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ForbiddenError
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFoundError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitError
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerError
 }
@@ -26871,9 +27368,19 @@ func (r ConfirmRFQQuoteResponse) GetJSON401() *UnauthorizedError {
 	return r.JSON401
 }
 
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ConfirmRFQQuoteResponse) GetJSON403() *ForbiddenError {
+	return r.JSON403
+}
+
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r ConfirmRFQQuoteResponse) GetJSON404() *NotFoundError {
 	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r ConfirmRFQQuoteResponse) GetJSON429() *RateLimitError {
+	return r.JSON429
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -28617,11 +29124,18 @@ type GetHistoricalCutoffResponse2 struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *GetHistoricalCutoffResponse
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitError
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r GetHistoricalCutoffResponse2) GetJSON200() *GetHistoricalCutoffResponse {
 	return r.JSON200
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetHistoricalCutoffResponse2) GetJSON429() *RateLimitError {
+	return r.JSON429
 }
 
 // GetBody returns the raw response body bytes
@@ -28658,8 +29172,12 @@ type GetFillsHistoricalResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *GetFillsResponse
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ForbiddenError
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFoundError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitError
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -28667,9 +29185,19 @@ func (r GetFillsHistoricalResponse) GetJSON200() *GetFillsResponse {
 	return r.JSON200
 }
 
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetFillsHistoricalResponse) GetJSON403() *ForbiddenError {
+	return r.JSON403
+}
+
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r GetFillsHistoricalResponse) GetJSON404() *NotFoundError {
 	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetFillsHistoricalResponse) GetJSON429() *RateLimitError {
+	return r.JSON429
 }
 
 // GetBody returns the raw response body bytes
@@ -28708,6 +29236,8 @@ type GetHistoricalMarketsResponse struct {
 	JSON200 *GetMarketsResponse
 	// JSON400 the response for an HTTP 400 `application/json` response
 	JSON400 *BadRequestError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitError
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerError
 }
@@ -28720,6 +29250,11 @@ func (r GetHistoricalMarketsResponse) GetJSON200() *GetMarketsResponse {
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
 func (r GetHistoricalMarketsResponse) GetJSON400() *BadRequestError {
 	return r.JSON400
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetHistoricalMarketsResponse) GetJSON429() *RateLimitError {
+	return r.JSON429
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -28763,6 +29298,8 @@ type GetHistoricalMarketResponse struct {
 	JSON200 *GetMarketResponse
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFoundError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitError
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerError
 }
@@ -28775,6 +29312,11 @@ func (r GetHistoricalMarketResponse) GetJSON200() *GetMarketResponse {
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r GetHistoricalMarketResponse) GetJSON404() *NotFoundError {
 	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetHistoricalMarketResponse) GetJSON429() *RateLimitError {
+	return r.JSON429
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -28816,11 +29358,18 @@ type GetMarketCandlesticksHistoricalResponse2 struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *GetMarketCandlesticksHistoricalResponse
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitError
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r GetMarketCandlesticksHistoricalResponse2) GetJSON200() *GetMarketCandlesticksHistoricalResponse {
 	return r.JSON200
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetMarketCandlesticksHistoricalResponse2) GetJSON429() *RateLimitError {
+	return r.JSON429
 }
 
 // GetBody returns the raw response body bytes
@@ -28861,6 +29410,10 @@ type GetHistoricalOrdersResponse struct {
 	JSON400 *BadRequestError
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *UnauthorizedError
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ForbiddenError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitError
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerError
 }
@@ -28878,6 +29431,16 @@ func (r GetHistoricalOrdersResponse) GetJSON400() *BadRequestError {
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r GetHistoricalOrdersResponse) GetJSON401() *UnauthorizedError {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetHistoricalOrdersResponse) GetJSON403() *ForbiddenError {
+	return r.JSON403
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetHistoricalOrdersResponse) GetJSON429() *RateLimitError {
+	return r.JSON429
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -28923,6 +29486,10 @@ type GetHistoricalPositionsResponse struct {
 	JSON400 *BadRequestError
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *UnauthorizedError
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ForbiddenError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitError
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerError
 }
@@ -28940,6 +29507,16 @@ func (r GetHistoricalPositionsResponse) GetJSON400() *BadRequestError {
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r GetHistoricalPositionsResponse) GetJSON401() *UnauthorizedError {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetHistoricalPositionsResponse) GetJSON403() *ForbiddenError {
+	return r.JSON403
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetHistoricalPositionsResponse) GetJSON429() *RateLimitError {
+	return r.JSON429
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -28985,6 +29562,8 @@ type GetTradesHistoricalResponse struct {
 	JSON400 *BadRequestError
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFoundError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitError
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerError
 }
@@ -29002,6 +29581,11 @@ func (r GetTradesHistoricalResponse) GetJSON400() *BadRequestError {
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r GetTradesHistoricalResponse) GetJSON404() *NotFoundError {
 	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetTradesHistoricalResponse) GetJSON429() *RateLimitError {
+	return r.JSON429
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -30173,17 +30757,31 @@ func (r GetDepositsResponse2) ContentType() string {
 type CancelAllOrdersResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequestError
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *UnauthorizedError
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ForbiddenError
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *RateLimitError
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerError
 }
 
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r CancelAllOrdersResponse) GetJSON400() *BadRequestError {
+	return r.JSON400
+}
+
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r CancelAllOrdersResponse) GetJSON401() *UnauthorizedError {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r CancelAllOrdersResponse) GetJSON403() *ForbiddenError {
+	return r.JSON403
 }
 
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
@@ -30326,6 +30924,8 @@ type BatchCancelOrdersV2Response2 struct {
 	JSON401 *UnauthorizedError
 	// JSON403 the response for an HTTP 403 `application/json` response
 	JSON403 *ForbiddenError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitError
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerError
 }
@@ -30348,6 +30948,11 @@ func (r BatchCancelOrdersV2Response2) GetJSON401() *UnauthorizedError {
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
 func (r BatchCancelOrdersV2Response2) GetJSON403() *ForbiddenError {
 	return r.JSON403
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r BatchCancelOrdersV2Response2) GetJSON429() *RateLimitError {
+	return r.JSON429
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -30548,10 +31153,16 @@ type CancelOrderV2Response2 struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *CancelOrderV2Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequestError
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *UnauthorizedError
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ForbiddenError
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFoundError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitError
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerError
 }
@@ -30561,14 +31172,29 @@ func (r CancelOrderV2Response2) GetJSON200() *CancelOrderV2Response {
 	return r.JSON200
 }
 
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r CancelOrderV2Response2) GetJSON400() *BadRequestError {
+	return r.JSON400
+}
+
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r CancelOrderV2Response2) GetJSON401() *UnauthorizedError {
 	return r.JSON401
 }
 
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r CancelOrderV2Response2) GetJSON403() *ForbiddenError {
+	return r.JSON403
+}
+
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r CancelOrderV2Response2) GetJSON404() *NotFoundError {
 	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r CancelOrderV2Response2) GetJSON429() *RateLimitError {
+	return r.JSON429
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -30697,8 +31323,12 @@ type DecreaseOrderV2Response2 struct {
 	JSON400 *BadRequestError
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *UnauthorizedError
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ForbiddenError
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFoundError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitError
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerError
 }
@@ -30718,9 +31348,19 @@ func (r DecreaseOrderV2Response2) GetJSON401() *UnauthorizedError {
 	return r.JSON401
 }
 
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DecreaseOrderV2Response2) GetJSON403() *ForbiddenError {
+	return r.JSON403
+}
+
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r DecreaseOrderV2Response2) GetJSON404() *NotFoundError {
 	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r DecreaseOrderV2Response2) GetJSON429() *RateLimitError {
+	return r.JSON429
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -31007,6 +31647,10 @@ type GetOrderGroupsResponse2 struct {
 	JSON400 *BadRequestError
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *UnauthorizedError
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ForbiddenError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitError
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerError
 }
@@ -31024,6 +31668,16 @@ func (r GetOrderGroupsResponse2) GetJSON400() *BadRequestError {
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r GetOrderGroupsResponse2) GetJSON401() *UnauthorizedError {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetOrderGroupsResponse2) GetJSON403() *ForbiddenError {
+	return r.JSON403
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetOrderGroupsResponse2) GetJSON429() *RateLimitError {
+	return r.JSON429
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -31069,6 +31723,10 @@ type CreateOrderGroupResponse2 struct {
 	JSON400 *BadRequestError
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *UnauthorizedError
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ForbiddenError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitError
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerError
 }
@@ -31086,6 +31744,16 @@ func (r CreateOrderGroupResponse2) GetJSON400() *BadRequestError {
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r CreateOrderGroupResponse2) GetJSON401() *UnauthorizedError {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r CreateOrderGroupResponse2) GetJSON403() *ForbiddenError {
+	return r.JSON403
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r CreateOrderGroupResponse2) GetJSON429() *RateLimitError {
+	return r.JSON429
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -31127,10 +31795,16 @@ type DeleteOrderGroupResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *EmptyResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequestError
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *UnauthorizedError
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ForbiddenError
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFoundError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitError
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerError
 }
@@ -31140,14 +31814,29 @@ func (r DeleteOrderGroupResponse) GetJSON200() *EmptyResponse {
 	return r.JSON200
 }
 
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r DeleteOrderGroupResponse) GetJSON400() *BadRequestError {
+	return r.JSON400
+}
+
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r DeleteOrderGroupResponse) GetJSON401() *UnauthorizedError {
 	return r.JSON401
 }
 
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DeleteOrderGroupResponse) GetJSON403() *ForbiddenError {
+	return r.JSON403
+}
+
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r DeleteOrderGroupResponse) GetJSON404() *NotFoundError {
 	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r DeleteOrderGroupResponse) GetJSON429() *RateLimitError {
+	return r.JSON429
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -31189,10 +31878,16 @@ type GetOrderGroupResponse2 struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *GetOrderGroupResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequestError
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *UnauthorizedError
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ForbiddenError
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFoundError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitError
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerError
 }
@@ -31202,14 +31897,29 @@ func (r GetOrderGroupResponse2) GetJSON200() *GetOrderGroupResponse {
 	return r.JSON200
 }
 
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetOrderGroupResponse2) GetJSON400() *BadRequestError {
+	return r.JSON400
+}
+
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r GetOrderGroupResponse2) GetJSON401() *UnauthorizedError {
 	return r.JSON401
 }
 
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetOrderGroupResponse2) GetJSON403() *ForbiddenError {
+	return r.JSON403
+}
+
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r GetOrderGroupResponse2) GetJSON404() *NotFoundError {
 	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetOrderGroupResponse2) GetJSON429() *RateLimitError {
+	return r.JSON429
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -31255,8 +31965,12 @@ type UpdateOrderGroupLimitResponse struct {
 	JSON400 *BadRequestError
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *UnauthorizedError
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ForbiddenError
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFoundError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitError
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerError
 }
@@ -31276,9 +31990,19 @@ func (r UpdateOrderGroupLimitResponse) GetJSON401() *UnauthorizedError {
 	return r.JSON401
 }
 
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r UpdateOrderGroupLimitResponse) GetJSON403() *ForbiddenError {
+	return r.JSON403
+}
+
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r UpdateOrderGroupLimitResponse) GetJSON404() *NotFoundError {
 	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r UpdateOrderGroupLimitResponse) GetJSON429() *RateLimitError {
+	return r.JSON429
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -31320,10 +32044,16 @@ type ResetOrderGroupResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *EmptyResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequestError
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *UnauthorizedError
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ForbiddenError
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFoundError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitError
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerError
 }
@@ -31333,14 +32063,29 @@ func (r ResetOrderGroupResponse) GetJSON200() *EmptyResponse {
 	return r.JSON200
 }
 
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ResetOrderGroupResponse) GetJSON400() *BadRequestError {
+	return r.JSON400
+}
+
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r ResetOrderGroupResponse) GetJSON401() *UnauthorizedError {
 	return r.JSON401
 }
 
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ResetOrderGroupResponse) GetJSON403() *ForbiddenError {
+	return r.JSON403
+}
+
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r ResetOrderGroupResponse) GetJSON404() *NotFoundError {
 	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r ResetOrderGroupResponse) GetJSON429() *RateLimitError {
+	return r.JSON429
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -31382,10 +32127,16 @@ type TriggerOrderGroupResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *EmptyResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequestError
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *UnauthorizedError
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ForbiddenError
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFoundError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitError
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerError
 }
@@ -31395,14 +32146,29 @@ func (r TriggerOrderGroupResponse) GetJSON200() *EmptyResponse {
 	return r.JSON200
 }
 
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r TriggerOrderGroupResponse) GetJSON400() *BadRequestError {
+	return r.JSON400
+}
+
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r TriggerOrderGroupResponse) GetJSON401() *UnauthorizedError {
 	return r.JSON401
 }
 
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r TriggerOrderGroupResponse) GetJSON403() *ForbiddenError {
+	return r.JSON403
+}
+
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r TriggerOrderGroupResponse) GetJSON404() *NotFoundError {
 	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r TriggerOrderGroupResponse) GetJSON429() *RateLimitError {
+	return r.JSON429
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -33408,7 +34174,7 @@ func (c *ClientWithResponses) GetBlockTradeProposalsWithResponse(ctx context.Con
 
 // ProposeBlockTradeWithBodyWithResponse Propose Block Trade
 //
-//	Endpoint for creating a block trade proposal.
+//	Endpoint for creating a block trade proposal. The size must be at least 25,000 contracts, or 50,000 contracts on a market whose event is in the Sports category. The price must be on the market's price grid, the expiration must be in the future, and the buyer and seller must be different accounts; a proposal that breaks one of these returns 400. A caller that is not enabled to propose block trades gets 403.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -33423,7 +34189,7 @@ func (c *ClientWithResponses) ProposeBlockTradeWithBodyWithResponse(ctx context.
 
 // ProposeBlockTradeWithResponse Propose Block Trade
 //
-//	Endpoint for creating a block trade proposal.
+//	Endpoint for creating a block trade proposal. The size must be at least 25,000 contracts, or 50,000 contracts on a market whose event is in the Sports category. The price must be on the market's price grid, the expiration must be in the future, and the buyer and seller must be different accounts; a proposal that breaks one of these returns 400. A caller that is not enabled to propose block trades gets 403.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -33438,7 +34204,7 @@ func (c *ClientWithResponses) ProposeBlockTradeWithResponse(ctx context.Context,
 
 // CancelBlockTradeProposalWithResponse Cancel Block Trade Proposal
 //
-//	Endpoint for cancelling a pending block trade proposal. Only the proposer can cancel it.
+//	Endpoint for cancelling a pending block trade proposal. Only the proposer can cancel it. A proposal that is no longer pending returns 409.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -33453,7 +34219,7 @@ func (c *ClientWithResponses) CancelBlockTradeProposalWithResponse(ctx context.C
 
 // AcceptBlockTradeProposalWithBodyWithResponse Accept Block Trade Proposal
 //
-//	Endpoint for accepting a block trade proposal. The caller accepts as whichever side it is named on, and may book that side onto any of its own subaccounts, including one the proposal did not name. Without a subaccount, the side keeps the one the proposal named. A side that has already accepted may accept again to move to another subaccount until the trade executes.
+//	Endpoint for accepting a block trade proposal. The caller accepts as whichever side it is named on, and may book that side onto any of its own subaccounts, including one the proposal did not name. Without a subaccount, the side keeps the one the proposal named. A side that has already accepted may accept again to move to another subaccount until the trade executes. The trade executes once both sides have accepted. A proposal that is no longer pending returns 409, and a pending proposal past its expiration returns 400 with code `expired`.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -33468,7 +34234,7 @@ func (c *ClientWithResponses) AcceptBlockTradeProposalWithBodyWithResponse(ctx c
 
 // AcceptBlockTradeProposalWithResponse Accept Block Trade Proposal
 //
-//	Endpoint for accepting a block trade proposal. The caller accepts as whichever side it is named on, and may book that side onto any of its own subaccounts, including one the proposal did not name. Without a subaccount, the side keeps the one the proposal named. A side that has already accepted may accept again to move to another subaccount until the trade executes.
+//	Endpoint for accepting a block trade proposal. The caller accepts as whichever side it is named on, and may book that side onto any of its own subaccounts, including one the proposal did not name. Without a subaccount, the side keeps the one the proposal named. A side that has already accepted may accept again to move to another subaccount until the trade executes. The trade executes once both sides have accepted. A proposal that is no longer pending returns 409, and a pending proposal past its expiration returns 400 with code `expired`.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -33513,7 +34279,19 @@ func (c *ClientWithResponses) GetCommunicationsIDWithResponse(ctx context.Contex
 
 // GetQuotesWithResponse Get Quotes
 //
-// List quotes. The rfq_id filter requires an RFQ UUID. With rfq_id, quotes are sorted on the RFQ's main side (no for a target-cost RFQ, yes otherwise): the best price first, then the earliest place in line at that price. Pass pagination cursors back unchanged; malformed RFQ IDs or cursors return HTTP 400.
+// List quotes you created or quotes on your RFQs.
+//
+// **Ownership filters.** `user_filter=self` selects quotes you created, and `rfq_user_filter=self` selects quotes on RFQs you created. The deprecated `quote_creator_user_id` and `rfq_creator_user_id` do the same when set to your own user ID. A `self` filter replaces its deprecated ID, so any value sent in that ID is ignored. After that replacement, at least one of the two owner filters must be set, and each one that is set must name you; otherwise the request returns HTTP 403. When both are set, a quote must satisfy both. Malformed RFQ IDs or cursors return HTTP 400, but only on requests that pass this ownership check.
+//
+// **Ordering.** Without `rfq_id`, quotes are listed most recently updated first, and the cursor continues in that order. With `rfq_id`, which requires an RFQ UUID, quotes are sorted on the RFQ's main side (`no` for a target-cost RFQ, `yes` otherwise): the best price first, then the earliest place in line at that price. That order holds within one response only. The cursor still continues by last-updated time rather than by price, so a following page can repeat quotes already returned and leave others out.
+//
+// **Complete ranked list.** Only a request sent with `rfq_id` and without a cursor, whose response returns no cursor, holds a complete ranked list, and it is complete for you and the filters you sent: the quotes visible to you that match the request's ownership, status and time filters, which need not be every quote on the RFQ.
+//
+// - A maker sending `user_filter=self` on another user's RFQ receives only its own quotes.
+// - An open single quote on a child RFQ of a batch is listed for its maker but withheld from the batch's requester.
+// - Pass the RFQ ID exactly as it was returned to you. Another spelling of the same UUID, such as a different letter case, passes validation but can leave open quotes out.
+//
+// When that first response does return a cursor, do not follow it. Either repeat the request without a cursor and with a larger `limit`, or omit `rfq_id`, keep the same ownership, status and time filters, page through, and match quotes on their `rfq_id` field. Pass pagination cursors back unchanged.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -33692,7 +34470,7 @@ func (c *ClientWithResponses) GetRFQBatchesWithResponse(ctx context.Context, par
 
 // CreateRFQBatchWithBodyWithResponse Create RFQ Batch
 //
-// Request quotes on several combos at once, for example every parlay of a round robin. Each child is an ordinary RFQ on one combo market. Makers quote the whole batch, but each child is accepted from whichever maker quotes it best on your side, so the batch may fill from several makers. Accepting takes every child or none, and the children then execute together as one fill-or-kill: nothing trades unless every child can fill in full. In the rare case that filling one child cancels a maker order another child needed, the batch closes partially executed. Name each child's combo by its market ticker, or by its legs to look up or create the combo in mve_collection_ticker. Size each child with its own contracts_fp or target_cost_dollars, or set one on the batch for every child that has none; every child must be sized the same way, by contracts or by target cost. rest_remainder must be false, and FCM members cannot create RFQ batches yet (403 rfq_batch_unavailable). Makers also see each child as an ordinary RFQ, with rfq_batch_id set, and can quote it as a single RFQ; its best quote counts toward the batch's.
+// Request quotes on several combos at once, for example every parlay of a round robin. Each child is an ordinary RFQ on one combo market. Makers quote the whole batch, but each child is accepted from whichever maker quotes it best on your side, so the batch may fill from several makers. Accepting takes every child or none, and the children then execute together as one fill-or-kill: nothing trades unless every child can fill in full. In the rare case that filling one child cancels a maker order another child needed, the batch closes partially executed. Name each child's combo by its market ticker, or by its legs to look up or create the combo in mve_collection_ticker. Size each child with its own contracts_fp or target_cost_dollars, or set one on the batch for every child that has none; every child must be sized the same way, by contracts or by target cost. rest_remainder must be false, and FCM members cannot create RFQ batches yet (403 rfq_batch_unavailable). An account blocked from creating RFQs gets 403 rfq_creation_blocked, or in some cases 400 invalid_parameters. Makers also see each child as an ordinary RFQ, with rfq_batch_id set, and can quote it as a single RFQ; its best quote counts toward the batch's.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -33707,7 +34485,7 @@ func (c *ClientWithResponses) CreateRFQBatchWithBodyWithResponse(ctx context.Con
 
 // CreateRFQBatchWithResponse Create RFQ Batch
 //
-// Request quotes on several combos at once, for example every parlay of a round robin. Each child is an ordinary RFQ on one combo market. Makers quote the whole batch, but each child is accepted from whichever maker quotes it best on your side, so the batch may fill from several makers. Accepting takes every child or none, and the children then execute together as one fill-or-kill: nothing trades unless every child can fill in full. In the rare case that filling one child cancels a maker order another child needed, the batch closes partially executed. Name each child's combo by its market ticker, or by its legs to look up or create the combo in mve_collection_ticker. Size each child with its own contracts_fp or target_cost_dollars, or set one on the batch for every child that has none; every child must be sized the same way, by contracts or by target cost. rest_remainder must be false, and FCM members cannot create RFQ batches yet (403 rfq_batch_unavailable). Makers also see each child as an ordinary RFQ, with rfq_batch_id set, and can quote it as a single RFQ; its best quote counts toward the batch's.
+// Request quotes on several combos at once, for example every parlay of a round robin. Each child is an ordinary RFQ on one combo market. Makers quote the whole batch, but each child is accepted from whichever maker quotes it best on your side, so the batch may fill from several makers. Accepting takes every child or none, and the children then execute together as one fill-or-kill: nothing trades unless every child can fill in full. In the rare case that filling one child cancels a maker order another child needed, the batch closes partially executed. Name each child's combo by its market ticker, or by its legs to look up or create the combo in mve_collection_ticker. Size each child with its own contracts_fp or target_cost_dollars, or set one on the batch for every child that has none; every child must be sized the same way, by contracts or by target cost. rest_remainder must be false, and FCM members cannot create RFQ batches yet (403 rfq_batch_unavailable). An account blocked from creating RFQs gets 403 rfq_creation_blocked, or in some cases 400 invalid_parameters. Makers also see each child as an ordinary RFQ, with rfq_batch_id set, and can quote it as a single RFQ; its best quote counts toward the batch's.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -33887,7 +34665,7 @@ func (c *ClientWithResponses) ConfirmRFQBatchQuoteWithResponse(ctx context.Conte
 
 // GetRFQsWithResponse Get RFQs
 //
-// List RFQs. Pass pagination cursors back unchanged. A malformed cursor or invalid creator_user_id UUID returns HTTP 400. Use user_filter=self to filter by the authenticated user.
+// List RFQs, most recently updated first. Pass pagination cursors back unchanged. A malformed cursor or invalid creator_user_id UUID returns HTTP 400. Use user_filter=self to filter by the authenticated user.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -33902,7 +34680,7 @@ func (c *ClientWithResponses) GetRFQsWithResponse(ctx context.Context, params *G
 
 // CreateRFQWithBodyWithResponse Create RFQ
 //
-//	Endpoint for creating a new RFQ. You can have a maximum of 100 open RFQs at a time. Creating one more returns 429 with code `open_rfq_limit_exceeded`; unlike request-rate limiting, retrying does not help until some of your RFQs close or expire. An RFQ on a market that is not open returns 400 with code `rfq_market_not_open`.
+//	Endpoint for creating a new RFQ. Size it with exactly one of a contract count (`contracts` or `contracts_fp`) and a target cost (`target_cost_dollars`, or the deprecated `target_cost_centi_cents`, but not both); a request with both a count and a target cost, or with neither, returns 400. Without `replace_existing`, a subaccount can hold about 100 open RFQs and one open RFQ per market: a second open RFQ on the same market returns 409 with code `already_exists`, and creating one past the open-RFQ limit returns 429 with code `open_rfq_limit_exceeded`; unlike request-rate limiting, retrying does not help until some of your RFQs close or expire. An RFQ on a market that is not open returns 400 with code `rfq_market_not_open`. An account blocked from creating RFQs gets 403 with code `rfq_creation_blocked`, or in some cases 400 with code `invalid_parameters`.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -33917,7 +34695,7 @@ func (c *ClientWithResponses) CreateRFQWithBodyWithResponse(ctx context.Context,
 
 // CreateRFQWithResponse Create RFQ
 //
-//	Endpoint for creating a new RFQ. You can have a maximum of 100 open RFQs at a time. Creating one more returns 429 with code `open_rfq_limit_exceeded`; unlike request-rate limiting, retrying does not help until some of your RFQs close or expire. An RFQ on a market that is not open returns 400 with code `rfq_market_not_open`.
+//	Endpoint for creating a new RFQ. Size it with exactly one of a contract count (`contracts` or `contracts_fp`) and a target cost (`target_cost_dollars`, or the deprecated `target_cost_centi_cents`, but not both); a request with both a count and a target cost, or with neither, returns 400. Without `replace_existing`, a subaccount can hold about 100 open RFQs and one open RFQ per market: a second open RFQ on the same market returns 409 with code `already_exists`, and creating one past the open-RFQ limit returns 429 with code `open_rfq_limit_exceeded`; unlike request-rate limiting, retrying does not help until some of your RFQs close or expire. An RFQ on a market that is not open returns 400 with code `rfq_market_not_open`. An account blocked from creating RFQs gets 403 with code `rfq_creation_blocked`, or in some cases 400 with code `invalid_parameters`.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -34094,7 +34872,7 @@ func (c *ClientWithResponses) ConfirmRFQQuoteWithResponse(ctx context.Context, r
 // | 400 | `invalid_parameters` | A field is present but unusable: an unknown cover, a `jambase_event_id` that isn't `jambase:<id>`, a `scheduled_date` that isn't YYYY-MM-DD, or a show scheduled further ahead than `max_days_ahead`. |
 // | 404 | `not_found` | The listing source has no show with that id. |
 // | 409 | `concert_cancellation_market_unavailable` | The request is valid but the market isn't offered: concert markets or the cover are switched off, the show is now listed on another date, has already been canceled or postponed, starts in 7 days or less (whether or not its market already exists), isn't a concert, or its market has closed. |
-// | 429 | `concert_cancellation_market_limit_exceeded` | A daily limit on new concert markets was reached: your account's, or the one across all users. Returning an existing market never counts toward your account's limit. Retrying at once doesn't help. |
+// | 429 | `concert_cancellation_market_limit_exceeded` | Your account's daily limit on new concert markets was reached. Returning an existing market never counts toward it. Retrying at once doesn't help. |
 // | 429 | `too_many_requests` | Your API rate limit. This endpoint is charged against your write budget. |
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -34152,7 +34930,7 @@ func (c *ClientWithResponses) CreateConcertCancellationMarketWithBodyWithRespons
 // | 400 | `invalid_parameters` | A field is present but unusable: an unknown cover, a `jambase_event_id` that isn't `jambase:<id>`, a `scheduled_date` that isn't YYYY-MM-DD, or a show scheduled further ahead than `max_days_ahead`. |
 // | 404 | `not_found` | The listing source has no show with that id. |
 // | 409 | `concert_cancellation_market_unavailable` | The request is valid but the market isn't offered: concert markets or the cover are switched off, the show is now listed on another date, has already been canceled or postponed, starts in 7 days or less (whether or not its market already exists), isn't a concert, or its market has closed. |
-// | 429 | `concert_cancellation_market_limit_exceeded` | A daily limit on new concert markets was reached: your account's, or the one across all users. Returning an existing market never counts toward your account's limit. Retrying at once doesn't help. |
+// | 429 | `concert_cancellation_market_limit_exceeded` | Your account's daily limit on new concert markets was reached. Returning an existing market never counts toward it. Retrying at once doesn't help. |
 // | 429 | `too_many_requests` | Your API rate limit. This endpoint is charged against your write budget. |
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -34273,6 +35051,8 @@ func (c *ClientWithResponses) GetEventsWithResponse(ctx context.Context, params 
 
 // GetEventFeeChangesWithResponse Get Event Fee Changes
 //
+// Endpoint for getting scheduled changes to event fee overrides that have not yet taken effect, ordered by scheduled time, latest first.
+//
 // Event fees are an override layered on top of the parent series' fee structure. If `fee_type_override` and `fee_multiplier_override` are null, that indicates the override is cleared.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -34385,6 +35165,7 @@ func (c *ClientWithResponses) GetUserDataTimestampWithResponse(ctx context.Conte
 // GetFCMFillsWithResponse Get FCM Fills
 //
 // Returns fills across the authenticated FCM's subtraders. Requires FCM member access.
+// Each page holds up to 100 fills; pass the returned `cursor` to fetch the next page.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -34402,6 +35183,7 @@ func (c *ClientWithResponses) GetFCMFillsWithResponse(ctx context.Context, param
 // Endpoint for FCM members to get orders for their subtraders.
 // This endpoint requires FCM member access level. At least one of `subtrader_id` or
 // `client_order_ids` is required; supplying both returns only the orders matching both filters.
+// `ticker` and `event_ticker` cannot be combined; supplying both returns 400.
 // API keys bound to a single FCM subtrader may also call this endpoint: `subtrader_id` may be
 // omitted and defaults to the key's bound subtrader, and if supplied it must equal the bound
 // subtrader or the request is rejected.
@@ -34769,9 +35551,9 @@ func (c *ClientWithResponses) UpdateFCMEventContractDailyCapWithResponse(ctx con
 // | --- | --- | --- |
 // | 400 | `bad_request` | The body isn't valid JSON, or a field has the wrong type. |
 // | 400 | `missing_parameters` | A required field is missing or empty. |
-// | 400 | `invalid_parameters` | A field is present but unusable: an unknown cover or delay basis, a carrier, flight number or airport code of the wrong form, a `scheduled_date` that isn't YYYY-MM-DD, a `delayed` or `either` request without `delay_basis` and `delay_minutes`, a `cancelled` request with either of them, a `delay_minutes` that isn't a multiple of `delay_step_minutes` or is above `max_delay_minutes`, or a flight scheduled further ahead than `max_days_ahead`. |
+// | 400 | `invalid_parameters` | A field is present but unusable: an unknown cover or delay basis, a carrier, flight number or airport code of the wrong form, a `scheduled_date` that isn't YYYY-MM-DD, a `delayed` or `either` request without `delay_basis` and `delay_minutes`, a `cancelled` request with either of them, a `delay_minutes` that isn't a multiple of `delay_step_minutes`, or, when the request would create a new market, a `delay_minutes` above `max_delay_minutes` or a `scheduled_date` two or more days past today's UTC date plus `max_days_ahead`. |
 // | 404 | `not_found` | No such flight is scheduled on that date. |
-// | 409 | `flight_disruption_market_unavailable` | The request is valid but the market isn't offered: flight markets or the cover are switched off, the flight leaves too soon, departs from a country that isn't offered, or its market has closed. |
+// | 409 | `flight_disruption_market_unavailable` | The request is valid but the market isn't offered: create requests aren't accepted at all, the cover isn't offered, new flight markets are switched off (an existing open market is still returned), a new market's flight leaves too soon, leaves more than `max_days_ahead` days from now or departs from a country that isn't offered, or the flight's market has closed. |
 // | 429 | `flight_disruption_market_limit_exceeded` | A daily limit on new flight markets was reached: your account's, or the one across all users. Returning an existing market never counts toward your account's limit. Retrying at once doesn't help. |
 // | 429 | `too_many_requests` | Your API rate limit. This endpoint is charged against your write budget. |
 //
@@ -34827,9 +35609,9 @@ func (c *ClientWithResponses) CreateFlightDisruptionMarketWithBodyWithResponse(c
 // | --- | --- | --- |
 // | 400 | `bad_request` | The body isn't valid JSON, or a field has the wrong type. |
 // | 400 | `missing_parameters` | A required field is missing or empty. |
-// | 400 | `invalid_parameters` | A field is present but unusable: an unknown cover or delay basis, a carrier, flight number or airport code of the wrong form, a `scheduled_date` that isn't YYYY-MM-DD, a `delayed` or `either` request without `delay_basis` and `delay_minutes`, a `cancelled` request with either of them, a `delay_minutes` that isn't a multiple of `delay_step_minutes` or is above `max_delay_minutes`, or a flight scheduled further ahead than `max_days_ahead`. |
+// | 400 | `invalid_parameters` | A field is present but unusable: an unknown cover or delay basis, a carrier, flight number or airport code of the wrong form, a `scheduled_date` that isn't YYYY-MM-DD, a `delayed` or `either` request without `delay_basis` and `delay_minutes`, a `cancelled` request with either of them, a `delay_minutes` that isn't a multiple of `delay_step_minutes`, or, when the request would create a new market, a `delay_minutes` above `max_delay_minutes` or a `scheduled_date` two or more days past today's UTC date plus `max_days_ahead`. |
 // | 404 | `not_found` | No such flight is scheduled on that date. |
-// | 409 | `flight_disruption_market_unavailable` | The request is valid but the market isn't offered: flight markets or the cover are switched off, the flight leaves too soon, departs from a country that isn't offered, or its market has closed. |
+// | 409 | `flight_disruption_market_unavailable` | The request is valid but the market isn't offered: create requests aren't accepted at all, the cover isn't offered, new flight markets are switched off (an existing open market is still returned), a new market's flight leaves too soon, leaves more than `max_days_ahead` days from now or departs from a country that isn't offered, or the flight's market has closed. |
 // | 429 | `flight_disruption_market_limit_exceeded` | A daily limit on new flight markets was reached: your account's, or the one across all users. Returning an existing market never counts toward your account's limit. Retrying at once doesn't help. |
 // | 429 | `too_many_requests` | Your API rate limit. This endpoint is charged against your write budget. |
 //
@@ -34900,9 +35682,11 @@ func (c *ClientWithResponses) GetFlightsWithResponse(ctx context.Context, params
 //
 // Returns the archive's cutoff timestamps. For positions, the cutoff is the backfill horizon; visibility in the historical API waits for a buffered, whole-event handoff.
 //
+// Markets, trades, fills, and orders are copied to the archive before they are removed from the live endpoints, so a record older than its cutoff can be returned by both for a time. Deduplicate when combining live and historical results.
+//
 // ## Cutoff fields
 // - `market_settled_ts` : Markets that **settled** before this timestamp, and their candlesticks, must be accessed via `GET /historical/markets` and `GET /historical/markets/{ticker}/candlesticks`.
-// - `trades_created_ts` : Trades that were **filled** before this timestamp must be accessed via `GET /historical/fills`.
+// - `trades_created_ts` : Trades that were **filled** before this timestamp must be accessed via `GET /historical/trades` (public trades) and `GET /historical/fills` (your fills).
 // - `orders_updated_ts` : Orders that were **canceled or fully executed** before this timestamp must be accessed via `GET /historical/orders`. Resting (active) orders are always available in `GET /portfolio/orders`.
 // - `market_positions_last_updated_ts` : Backfill horizon for settled positions, not a guaranteed archive-visibility boundary. An event moves to `GET /historical/positions` only after its buffered handoff completes. Until then, its settled positions remain available via `GET /portfolio/positions?settlement_status=settled`. Unsettled positions remain available in `GET /portfolio/positions`.
 //
@@ -34936,7 +35720,7 @@ func (c *ClientWithResponses) GetFillsHistoricalWithResponse(ctx context.Context
 
 // GetHistoricalMarketsWithResponse Get Historical Markets
 //
-// Endpoint for getting markets that have been archived to the historical database. Filters are mutually exclusive.
+// Endpoint for getting markets that have been archived to the historical database. The `tickers`, `event_ticker`, `series_ticker`, and `mve_filter` filters are mutually exclusive.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -34966,7 +35750,7 @@ func (c *ClientWithResponses) GetHistoricalMarketWithResponse(ctx context.Contex
 
 // GetMarketCandlesticksHistoricalWithResponse Get Historical Market Candlesticks
 //
-//	Endpoint for fetching historical candlestick data for markets that have been archived from the live data set. Time period length of each candlestick in minutes. Valid values: 1 (1 minute), 60 (1 hour), 1440 (1 day). One request can span at most 5,000 periods: if the minutes between `start_ts` and `end_ts` divided by `period_interval` exceed 5,000, the request is rejected with 400 `bad_request`. Split a longer range into several requests.
+//	Endpoint for fetching historical candlestick data for markets that have been archived from the live data set. `period_interval` is the length of each candlestick in minutes. Valid values: 1 (1 minute), 60 (1 hour), 1440 (1 day). One request can span at most 5,000 periods: if the minutes between `start_ts` and `end_ts` divided by `period_interval` exceed 5,000, the request is rejected with 400 `bad_request`. Split a longer range into several requests.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -34997,7 +35781,7 @@ func (c *ClientWithResponses) GetHistoricalOrdersWithResponse(ctx context.Contex
 
 // GetHistoricalPositionsWithResponse Get Historical Positions
 //
-// Returns settled market positions after their event completes the live-to-historical handoff. Until then, settled positions remain available via `GET /portfolio/positions?settlement_status=settled`. The `market_positions_last_updated_ts` value on `GET /historical/cutoff` is the backfill horizon, not a guarantee that every older position has moved. Unsettled positions are available via `GET /portfolio/positions`.
+// Returns settled market positions after their event completes the live-to-historical handoff. Until then, settled positions remain available via `GET /portfolio/positions?settlement_status=settled`. The `market_positions_last_updated_ts` value on `GET /historical/cutoff` is the backfill horizon, not a guarantee that every older position has moved. Unsettled positions are available via `GET /portfolio/positions`. `limit` counts events (`event_positions` entries) per page.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -35102,7 +35886,7 @@ func (c *ClientWithResponses) GetLiveDataByMilestoneWithResponse(ctx context.Con
 
 // GetGameStatsWithResponse Get Game Stats
 //
-// Get play-by-play game statistics for a specific milestone. Supported sports: Pro Football, College Football, Pro Basketball, College Men's Basketball, College Women's Basketball, WNBA, Soccer, Pro Hockey, and Pro Baseball. Returns null for unsupported milestone types or milestones without a Sportradar ID.
+// Get play-by-play game statistics for a specific milestone. Supported sports: Pro Football, College Football, Pro Basketball, College Men's Basketball, College Women's Basketball, WNBA, Soccer, Pro Hockey, and Pro Baseball. The response is an empty object, with `pbp` omitted, when no play-by-play is available for the milestone, for example an unsupported milestone type or a game whose data provider supplies no play-by-play.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -35206,7 +35990,8 @@ func (c *ClientWithResponses) GetMarketsWithResponse(ctx context.Context, params
 //
 // - Accepts up to 100 market tickers per request
 // - The request may cover at most 10,000 candlestick periods in total: the minutes between `start_ts` and `end_ts`, divided by `period_interval`, multiplied by the number of tickers. A larger request is rejected with 400 `bad_request` (the `details` field gives the requested and maximum counts) even if fewer candlesticks exist; the response is never truncated
-// - Returns candlesticks grouped by market_id
+// - Returns one entry per market, identified by `market_ticker`, in no guaranteed order. A ticker that does not match any market is left out of the response
+// - `start_ts` and `end_ts` must be in seconds; millisecond values are rejected with 400 `bad_request`
 // - Optionally includes a synthetic initial candlestick for price continuity (see `include_latest_before_start` parameter)
 //
 // Returns a wrapper object for the known response body format(s).
@@ -35314,7 +36099,7 @@ func (c *ClientWithResponses) GetMilestoneWithResponse(ctx context.Context, mile
 
 // GetMultivariateEventCollectionsWithResponse Get Multivariate Event Collections
 //
-//	Endpoint for getting data about multivariate event collections.
+//	Endpoint for getting data about multivariate event collections, latest open date first.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -35374,7 +36159,7 @@ func (c *ClientWithResponses) CreateMarketInMultivariateEventCollectionWithRespo
 
 // GetBalanceWithResponse Get Balance
 //
-// Returns the balance and portfolio value for a member. Both values include all exchange indexes unless `exchange_index` is provided. Pass `subaccount` to use a subaccount instead of the primary account. This endpoint also accepts API keys with the 'read::portfolio_balance' scope.
+// Returns the balance and portfolio value for a member. Both values include all exchange indexes unless `exchange_index` is provided. Pass `subaccount` to use a subaccount instead of the primary account. When `exchange_index` is provided and `subaccount` is omitted, `balance` is that exchange index's balance summed across all subaccounts (the matching `balance_breakdown` entry); pass `subaccount=0` for the primary account's balance on that index. An API key restricted to a subaccount always reads that subaccount: with `exchange_index` its `balance` is that subaccount's balance on the index, and `balance_breakdown` is omitted. This endpoint also accepts API keys with the 'read::portfolio_balance' scope.
 //
 // For per-subaccount balances, use `GET /portfolio/subaccounts/balances`. It returns existing subaccount and exchange index pairs, so its entry count can differ from `balance_breakdown`. The breakdown uses portfolio valuation snapshots; separate requests may reflect different stages of transfer processing.
 //
@@ -35424,7 +36209,7 @@ func (c *ClientWithResponses) GetDepositsWithResponse(ctx context.Context, param
 
 // CancelAllOrdersWithResponse Cancel All Orders
 //
-// Cancels all resting event-market orders for the authenticated Direct member across every exchange shard. If `subaccount` is omitted, matching orders may come from any subaccount. If it is provided, only orders for that subaccount are eligible. Newly placed orders may also be cancelled during the minute after the request.
+// Cancels all resting event-market orders for the authenticated Direct member across every exchange shard. If `subaccount` is omitted, matching orders may come from any subaccount. If it is provided, only orders for that subaccount are eligible. The request repeats its cancellation pass until a pass finds nothing left to cancel or it reaches a fixed limit on passes, so orders placed while it is in progress may also be cancelled. A `204` does not prove that no orders are resting, because if the final pass still cancelled orders, or orders were placed after it, some can remain. List your resting orders afterwards if you need to be sure.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -35702,7 +36487,7 @@ func (c *ClientWithResponses) IntraExchangeInstanceTransferWithResponse(ctx cont
 
 // GetIntraExchangeInstanceTransfersWithResponse Get Intra Account Transfers
 //
-// Endpoint for fetching intra-exchange account transfer history.
+// Endpoint for fetching intra-exchange account transfer history, newest first.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -35747,7 +36532,7 @@ func (c *ClientWithResponses) GetOrderGroupsWithResponse(ctx context.Context, pa
 
 // CreateOrderGroupWithBodyWithResponse Create Order Group
 //
-//	Creates a new order group with a contracts limit measured over a rolling 15-second window. Users can have up to 100,000 order groups at a time. When the limit is hit, all orders in the group are cancelled and no new orders can be placed until reset.
+//	Creates a new order group with a contracts limit measured over a rolling window. The window is 15 seconds in production and 3 seconds on demo; a group created with `exchange_index` 4 uses 3 seconds in both. Users can have up to 100,000 order groups at a time on each exchange index. When the contracts matched in the window exceed the limit, the group is triggered: all orders in the group are cancelled and no new orders can be placed in it until it is reset.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -35762,7 +36547,7 @@ func (c *ClientWithResponses) CreateOrderGroupWithBodyWithResponse(ctx context.C
 
 // CreateOrderGroupWithResponse Create Order Group
 //
-//	Creates a new order group with a contracts limit measured over a rolling 15-second window. Users can have up to 100,000 order groups at a time. When the limit is hit, all orders in the group are cancelled and no new orders can be placed until reset.
+//	Creates a new order group with a contracts limit measured over a rolling window. The window is 15 seconds in production and 3 seconds on demo; a group created with `exchange_index` 4 uses 3 seconds in both. Users can have up to 100,000 order groups at a time on each exchange index. When the contracts matched in the window exceed the limit, the group is triggered: all orders in the group are cancelled and no new orders can be placed in it until it is reset.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -35792,7 +36577,7 @@ func (c *ClientWithResponses) DeleteOrderGroupWithResponse(ctx context.Context, 
 
 // GetOrderGroupWithResponse Get Order Group
 //
-//	Retrieves details for a single order group including all order IDs and auto-cancel status.
+//	Retrieves details for a single order group, including the IDs of its resting orders and whether the group is currently triggered (`is_auto_cancel_enabled`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -35807,7 +36592,7 @@ func (c *ClientWithResponses) GetOrderGroupWithResponse(ctx context.Context, ord
 
 // UpdateOrderGroupLimitWithBodyWithResponse Update Order Group Limit
 //
-//	Updates the order group contracts limit (rolling 15-second window). If the updated limit would immediately trigger the group, all orders in the group are canceled and the group is triggered.
+//	Updates the order group contracts limit, which is measured over the rolling window described under Create Order Group. If the updated limit would immediately trigger the group, all orders in the group are canceled and the group is triggered.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -35822,7 +36607,7 @@ func (c *ClientWithResponses) UpdateOrderGroupLimitWithBodyWithResponse(ctx cont
 
 // UpdateOrderGroupLimitWithResponse Update Order Group Limit
 //
-//	Updates the order group contracts limit (rolling 15-second window). If the updated limit would immediately trigger the group, all orders in the group are canceled and the group is triggered.
+//	Updates the order group contracts limit, which is measured over the rolling window described under Create Order Group. If the updated limit would immediately trigger the group, all orders in the group are canceled and the group is triggered.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -35837,7 +36622,7 @@ func (c *ClientWithResponses) UpdateOrderGroupLimitWithResponse(ctx context.Cont
 
 // ResetOrderGroupWithBodyWithResponse Reset Order Group
 //
-//	Resets the order group's matched contracts counter to zero, allowing new orders to be placed again after the limit was hit.
+//	Resets the order group's matched contracts counter to zero, allowing new orders to be placed again after the limit was exceeded.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -35852,7 +36637,7 @@ func (c *ClientWithResponses) ResetOrderGroupWithBodyWithResponse(ctx context.Co
 
 // ResetOrderGroupWithResponse Reset Order Group
 //
-//	Resets the order group's matched contracts counter to zero, allowing new orders to be placed again after the limit was hit.
+//	Resets the order group's matched contracts counter to zero, allowing new orders to be placed again after the limit was exceeded.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -35897,7 +36682,7 @@ func (c *ClientWithResponses) TriggerOrderGroupWithResponse(ctx context.Context,
 
 // GetOrdersWithResponse Get Orders
 //
-// Restricts the response to orders that have a certain status: resting, canceled, or executed.
+// Endpoint for listing your orders, newest first by creation time. Use `status` to restrict the response to orders that are `resting`, `canceled`, or `executed`. `ticker` and `event_ticker` cannot be combined, and `min_ts` and `max_ts` filter on the order's creation time.
 // Orders that have been canceled or fully executed before the historical cutoff are only available via `GET /historical/orders`. Resting orders will always be available through this endpoint. See [Historical Data](https://docs.kalshi.com/getting_started/historical_data) for details.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -35913,7 +36698,7 @@ func (c *ClientWithResponses) GetOrdersWithResponse(ctx context.Context, params 
 
 // GetOrderQueuePositionsWithResponse Get Queue Positions for Orders
 //
-//	Endpoint for getting queue positions for all resting orders. Queue position represents the number of contracts that need to be matched before an order receives a partial or full match, determined using price-time priority.
+//	Endpoint for getting queue positions for the resting orders of one subaccount in the given markets. Exactly one of `market_tickers` or `event_ticker` is required; sending both or neither returns `400`. Queue position is the number of contracts currently resting ahead of an order on the same side at the same price, by price-time priority. Orders at better prices are not counted, and the number falls when orders ahead are filled or canceled.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -35943,7 +36728,7 @@ func (c *ClientWithResponses) GetOrderWithResponse(ctx context.Context, orderId 
 
 // GetOrderQueuePositionWithResponse Get Order Queue Position
 //
-//	Endpoint for getting an order's queue position in the order book. This represents the amount of orders that need to be matched before this order receives a partial or full match. Queue position is determined using a price-time priority.
+//	Endpoint for getting an order's queue position in the order book. This is the number of contracts currently resting ahead of it on the same side at the same price, by price-time priority. Orders at better prices are not counted, and the number falls when orders ahead are filled or canceled. An order that is no longer resting, such as a canceled one, still returns `200` with the contracts resting ahead of the place it held, which can be `0.00`, for as long as the order remains in the live data set; check the order's `status` to tell whether it is still resting. Once a canceled or fully executed order has been archived and removed from the live endpoints, this endpoint returns `404` for it. See [Historical Data](https://docs.kalshi.com/getting_started/historical_data) for details.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -35964,7 +36749,13 @@ func (c *ClientWithResponses) GetOrderQueuePositionWithResponse(ctx context.Cont
 //
 // Use `count_filter=position` for non-zero net holdings, including closed, unsettled markets. Without a count filter, results may include fully exited positions with trading history, realized P&L or fees.
 //
+// Pages are counted in events: `limit` caps the number of `event_positions` entries, and every market position of those events that matches the other filters is returned, so `market_positions` can hold more than `limit` entries. Each `event_positions` entry aggregates the event's market positions that match the other filters, such as `count_filter` and `settlement_status`, rather than everything ever traded in the event. `ticker` then narrows `market_positions` to that market without changing the `event_positions` entry: with `count_filter=position`, for example, the event totals leave out the fees and realized P&L of markets in the event that have been fully exited.
+//
+// When both `ticker` and `event_ticker` are supplied, `ticker` takes precedence and `event_ticker` is ignored: `ticker` selects the event the market belongs to, even when `event_ticker` names a different event. The returned rows still depend on matching positions. The `event_positions` entry is present only when at least one market position in that event matches the other filters, and `market_positions` holds the requested market's row only when that market's own position matches them. With `count_filter=position`, for example, a fully exited market with a sibling market still held returns the event entry and an empty `market_positions`; when nothing in the event matches, both lists are empty.
+//
 // Registered partners may also use a user OAuth access token with the explicitly granted read::compliance_partner scope.
+//
+// Available to direct member accounts. FCM member accounts receive 403 with code `permission_denied` here and use `GET /fcm/positions` instead.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -36176,7 +36967,7 @@ func (c *ClientWithResponses) ApplySubaccountTransferWithResponse(ctx context.Co
 
 // GetSubaccountTransfersWithResponse Get Subaccount Transfers
 //
-// Gets a paginated list of all transfers between subaccounts for the authenticated user.
+// Gets a paginated list of all transfers between subaccounts for the authenticated user, newest first.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -36191,7 +36982,7 @@ func (c *ClientWithResponses) GetSubaccountTransfersWithResponse(ctx context.Con
 
 // GetPortfolioRestingOrderTotalValueWithResponse Get Total Resting Order Value
 //
-//	Endpoint for getting the total value, in cents, of resting orders. This endpoint is only intended for use by FCM members (rare). Note: If you're uncertain about this endpoint, it likely does not apply to you.
+//	Endpoint for getting the total value of resting orders, in total and per exchange index. Available to FCM member accounts only (rare); other accounts receive 403 with code `permission_denied`. Note: If you're uncertain about this endpoint, it likely does not apply to you.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -36317,6 +37108,8 @@ func (c *ClientWithResponses) GetSeriesListWithResponse(ctx context.Context, par
 
 // GetSeriesFeeChangesWithResponse Get Series Fee Changes
 //
+// Endpoint for getting scheduled changes to series fees, ordered by scheduled time, latest first. By default only changes that have not yet taken effect are returned; set `show_historical=true` to also return changes that have already taken effect.
+//
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /series/fee_changes (the `GetSeriesFeeChanges` operationId).
@@ -36345,7 +37138,9 @@ func (c *ClientWithResponses) GetSeriesWithResponse(ctx context.Context, seriesT
 
 // GetMarketCandlesticksByEventWithResponse Get Event Candlesticks
 //
-//	End-point for returning aggregated data across all markets corresponding to an event.
+// Endpoint for returning candlesticks for every market in an event. `market_candlesticks` holds one array of candlesticks per market, in the same order as `market_tickers`.
+//
+// One response covers at most 5,000 candlestick periods in total across the event's markets. A larger request is not rejected: the range is cut short at the end, and `adjusted_end_ts` gives the end timestamp that was used. `start_ts` and `end_ts` must be in seconds; millisecond values are rejected with 400 `bad_request`.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -36362,6 +37157,8 @@ func (c *ClientWithResponses) GetMarketCandlesticksByEventWithResponse(ctx conte
 //
 // Endpoint for getting the historical raw and formatted forecast numbers for an event at specific percentiles.
 //
+// `start_ts` and `end_ts` are Unix timestamps in seconds. A value too large to be a timestamp in seconds is read as milliseconds and truncated to whole seconds. After that, both must fall on a whole minute, or on a multiple of 5 seconds when `period_interval` is 0, `end_ts` must not be before `start_ts`, and the range between them may span at most 5,000 periods. A request that breaks any of these rules is rejected with 400.
+//
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /series/{series_ticker}/events/{ticker}/forecast_percentile_history (the `GetEventForecastPercentilesHistory` operationId).
@@ -36375,7 +37172,7 @@ func (c *ClientWithResponses) GetEventForecastPercentilesHistoryWithResponse(ctx
 
 // GetMarketCandlesticksWithResponse Get Market Candlesticks
 //
-// Time period length of each candlestick in minutes. Valid values: 1 (1 minute), 60 (1 hour), 1440 (1 day).
+// Endpoint for getting candlestick (open, high, low, close) data for a market. `period_interval` sets the length of each candlestick in minutes: 1 (1 minute), 60 (1 hour) or 1440 (1 day).
 // Candlesticks for markets that settled before the historical cutoff are only available via `GET /historical/markets/{ticker}/candlesticks`. See [Historical Data](https://docs.kalshi.com/getting_started/historical_data) for details.
 //
 // One request can span at most 5,000 periods. If the minutes between `start_ts` and `end_ts` divided by `period_interval` exceed 5,000, the request is rejected with 400 `bad_request` and the `details` field gives the requested and maximum counts. For example, 1-minute candlesticks are limited to about 3.5 days per request; split a longer range into several requests. `start_ts` and `end_ts` must be in seconds; millisecond values are rejected with 400 `bad_request`.
@@ -36395,7 +37192,7 @@ func (c *ClientWithResponses) GetMarketCandlesticksWithResponse(ctx context.Cont
 
 // GetStructuredTargetsWithResponse Get Structured Targets
 //
-// Page size (min: 1, max: 2000)
+// Endpoint for listing structured targets, with optional filters by ID, type and competition. Without `ids`, results are paginated: `page_size` sets the page size (max 2000, default 100), and the response `cursor` is passed back as `cursor` to get the next page. With `ids`, every matching target is returned in one response with no `cursor`, and `type`, `competition`, `page_size` and `cursor` are not applied.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -36482,7 +37279,7 @@ func (c *ClientWithResponses) GetStructuredTargetWithResponse(ctx context.Contex
 // | 400 | `missing_parameters` | A required field is missing or empty. |
 // | 400 | `invalid_parameters` | A field is present but unusable, or the request can't define a market: a latitude or hour out of range, an `end_hour` not after `start_hour` on one day, an `end_date` other than `date` or the day after it, a window across midnight, in `timezone` or at the location, longer than 24 hours, an unknown variable or strike type, thresholds that don't fit the strike type or the variable's range, a location outside NOAA MRMS coverage, an unknown time zone, a window that doesn't start and end on whole UTC hours, has already ended or starts more than 365 days out, or an hour that a clock change skips or repeats in `timezone`. |
 // | 409 | `weather_point_market_unavailable` | The request is valid but the market isn't offered: the variable isn't offered at that location, the market's grid cell is entirely over open water or outside US land, the window starts in less than 6 hours (15 minutes on demo), the market's window crosses midnight in the location's time zone where `max_window_days` is 1, or the location's time zone can't be determined. |
-// | 429 | `weather_point_market_limit_exceeded` | A creation limit was reached: the daily limit on new weather markets for your account, the daily limit across all users, or 40 markets for one variable, location and window. Returning an existing market never counts toward your account's limit. Retrying at once doesn't help. |
+// | 429 | `weather_point_market_limit_exceeded` | A creation limit was reached: the daily limit on new weather markets for your account, or the limit on markets for one variable, location and window. Returning an existing market never counts toward your account's limit. Retrying at once doesn't help. |
 // | 429 | `too_many_requests` | Your API rate limit. This endpoint is charged against your write budget. |
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -36555,7 +37352,7 @@ func (c *ClientWithResponses) CreateWeatherPointMarketWithBodyWithResponse(ctx c
 // | 400 | `missing_parameters` | A required field is missing or empty. |
 // | 400 | `invalid_parameters` | A field is present but unusable, or the request can't define a market: a latitude or hour out of range, an `end_hour` not after `start_hour` on one day, an `end_date` other than `date` or the day after it, a window across midnight, in `timezone` or at the location, longer than 24 hours, an unknown variable or strike type, thresholds that don't fit the strike type or the variable's range, a location outside NOAA MRMS coverage, an unknown time zone, a window that doesn't start and end on whole UTC hours, has already ended or starts more than 365 days out, or an hour that a clock change skips or repeats in `timezone`. |
 // | 409 | `weather_point_market_unavailable` | The request is valid but the market isn't offered: the variable isn't offered at that location, the market's grid cell is entirely over open water or outside US land, the window starts in less than 6 hours (15 minutes on demo), the market's window crosses midnight in the location's time zone where `max_window_days` is 1, or the location's time zone can't be determined. |
-// | 429 | `weather_point_market_limit_exceeded` | A creation limit was reached: the daily limit on new weather markets for your account, the daily limit across all users, or 40 markets for one variable, location and window. Returning an existing market never counts toward your account's limit. Retrying at once doesn't help. |
+// | 429 | `weather_point_market_limit_exceeded` | A creation limit was reached: the daily limit on new weather markets for your account, or the limit on markets for one variable, location and window. Returning an existing market never counts toward your account's limit. Retrying at once doesn't help. |
 // | 429 | `too_many_requests` | Your API rate limit. This endpoint is charged against your write budget. |
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -36866,6 +37663,20 @@ func ParseGetBlockTradeProposalsResponse2(rsp *http.Response) (*GetBlockTradePro
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ForbiddenError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalServerError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -36920,6 +37731,13 @@ func ParseProposeBlockTradeResponse2(rsp *http.Response) (*ProposeBlockTradeResp
 		}
 		response.JSON403 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalServerError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -36963,12 +37781,33 @@ func ParseCancelBlockTradeProposalResponse(rsp *http.Response) (*CancelBlockTrad
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ForbiddenError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest NotFoundError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ConflictError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalServerError
@@ -37013,12 +37852,33 @@ func ParseAcceptBlockTradeProposalResponse(rsp *http.Response) (*AcceptBlockTrad
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ForbiddenError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest NotFoundError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ConflictError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalServerError
@@ -37063,6 +37923,13 @@ func ParseRejectBlockTradeProposalResponse(rsp *http.Response) (*RejectBlockTrad
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ForbiddenError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest NotFoundError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -37076,6 +37943,13 @@ func ParseRejectBlockTradeProposalResponse(rsp *http.Response) (*RejectBlockTrad
 			return nil, err
 		}
 		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalServerError
@@ -37116,6 +37990,20 @@ func ParseGetCommunicationsIDResponse2(rsp *http.Response) (*GetCommunicationsID
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ForbiddenError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalServerError
@@ -37164,6 +38052,20 @@ func ParseGetQuotesResponse2(rsp *http.Response) (*GetQuotesResponse2, error) {
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ForbiddenError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalServerError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -37211,12 +38113,26 @@ func ParseCreateQuoteResponse2(rsp *http.Response) (*CreateQuoteResponse2, error
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ForbiddenError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
 		var dest CreateQuoteConflict
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalServerError
@@ -37321,12 +38237,26 @@ func ParseDeleteQuoteResponse(rsp *http.Response) (*DeleteQuoteResponse, error) 
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ForbiddenError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest NotFoundError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalServerError
@@ -37375,12 +38305,26 @@ func ParseGetQuoteResponse2(rsp *http.Response) (*GetQuoteResponse2, error) {
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ForbiddenError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest NotFoundError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalServerError
@@ -37425,12 +38369,26 @@ func ParseAcceptQuoteResponse(rsp *http.Response) (*AcceptQuoteResponse, error) 
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ForbiddenError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest NotFoundError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalServerError
@@ -37475,12 +38433,26 @@ func ParseConfirmQuoteResponse(rsp *http.Response) (*ConfirmQuoteResponse, error
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ForbiddenError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest NotFoundError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalServerError
@@ -37528,6 +38500,20 @@ func ParseGetRFQBatchesResponse2(rsp *http.Response) (*GetRFQBatchesResponse2, e
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ForbiddenError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalServerError
@@ -37590,6 +38576,13 @@ func ParseCreateRFQBatchResponse2(rsp *http.Response) (*CreateRFQBatchResponse2,
 		}
 		response.JSON409 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalServerError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -37633,12 +38626,26 @@ func ParseDeleteRFQBatchResponse(rsp *http.Response) (*DeleteRFQBatchResponse, e
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ForbiddenError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest NotFoundError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalServerError
@@ -37687,12 +38694,26 @@ func ParseGetRFQBatchResponse2(rsp *http.Response) (*GetRFQBatchResponse2, error
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ForbiddenError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest NotFoundError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalServerError
@@ -37762,6 +38783,13 @@ func ParseAcceptRFQBatchResponse2(rsp *http.Response) (*AcceptRFQBatchResponse2,
 		}
 		response.JSON409 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalServerError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -37823,6 +38851,13 @@ func ParseGetRFQBatchBestQuotesResponse2(rsp *http.Response) (*GetRFQBatchBestQu
 		}
 		response.JSON404 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalServerError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -37870,12 +38905,26 @@ func ParseGetRFQBatchQuotesResponse2(rsp *http.Response) (*GetRFQBatchQuotesResp
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ForbiddenError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest NotFoundError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalServerError
@@ -37945,6 +38994,13 @@ func ParseCreateRFQBatchQuoteResponse2(rsp *http.Response) (*CreateRFQBatchQuote
 		}
 		response.JSON409 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalServerError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -38001,12 +39057,26 @@ func ParseDeleteRFQBatchQuoteResponse(rsp *http.Response) (*DeleteRFQBatchQuoteR
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ForbiddenError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest NotFoundError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalServerError
@@ -38051,6 +39121,13 @@ func ParseConfirmRFQBatchQuoteResponse(rsp *http.Response) (*ConfirmRFQBatchQuot
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ForbiddenError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest NotFoundError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -38064,6 +39141,13 @@ func ParseConfirmRFQBatchQuoteResponse(rsp *http.Response) (*ConfirmRFQBatchQuot
 			return nil, err
 		}
 		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalServerError
@@ -38112,6 +39196,20 @@ func ParseGetRFQsResponse2(rsp *http.Response) (*GetRFQsResponse2, error) {
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ForbiddenError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalServerError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -38158,6 +39256,13 @@ func ParseCreateRFQResponse2(rsp *http.Response) (*CreateRFQResponse2, error) {
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ForbiddenError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
 		var dest ConflictError
@@ -38216,12 +39321,26 @@ func ParseDeleteRFQResponse(rsp *http.Response) (*DeleteRFQResponse, error) {
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ForbiddenError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest NotFoundError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalServerError
@@ -38270,12 +39389,26 @@ func ParseGetRFQResponse2(rsp *http.Response) (*GetRFQResponse2, error) {
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ForbiddenError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest NotFoundError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalServerError
@@ -38320,12 +39453,26 @@ func ParseDeleteRFQQuoteResponse(rsp *http.Response) (*DeleteRFQQuoteResponse, e
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ForbiddenError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest NotFoundError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalServerError
@@ -38374,12 +39521,26 @@ func ParseGetRFQQuoteResponse(rsp *http.Response) (*GetRFQQuoteResponse, error) 
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ForbiddenError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest NotFoundError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalServerError
@@ -38424,12 +39585,26 @@ func ParseAcceptRFQQuoteResponse(rsp *http.Response) (*AcceptRFQQuoteResponse, e
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ForbiddenError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest NotFoundError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalServerError
@@ -38474,12 +39649,26 @@ func ParseConfirmRFQQuoteResponse(rsp *http.Response) (*ConfirmRFQQuoteResponse,
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ForbiddenError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest NotFoundError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalServerError
@@ -39901,6 +41090,13 @@ func ParseGetHistoricalCutoffResponse2(rsp *http.Response) (*GetHistoricalCutoff
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
 	case rsp.StatusCode == 500:
 		break // No content-type
 
@@ -39936,12 +41132,26 @@ func ParseGetFillsHistoricalResponse(rsp *http.Response) (*GetFillsHistoricalRes
 	case rsp.StatusCode == 401:
 		break // No content-type
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ForbiddenError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest NotFoundError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
 
 	case rsp.StatusCode == 500:
 		break // No content-type
@@ -39978,6 +41188,13 @@ func ParseGetHistoricalMarketsResponse(rsp *http.Response) (*GetHistoricalMarket
 			return nil, err
 		}
 		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalServerError
@@ -40019,6 +41236,13 @@ func ParseGetHistoricalMarketResponse(rsp *http.Response) (*GetHistoricalMarketR
 		}
 		response.JSON404 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalServerError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -40057,6 +41281,13 @@ func ParseGetMarketCandlesticksHistoricalResponse2(rsp *http.Response) (*GetMark
 
 	case rsp.StatusCode == 404:
 		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
 
 	case rsp.StatusCode == 500:
 		break // No content-type
@@ -40100,6 +41331,20 @@ func ParseGetHistoricalOrdersResponse(rsp *http.Response) (*GetHistoricalOrdersR
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ForbiddenError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalServerError
@@ -40148,6 +41393,20 @@ func ParseGetHistoricalPositionsResponse(rsp *http.Response) (*GetHistoricalPosi
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ForbiddenError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalServerError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -40194,6 +41453,13 @@ func ParseGetTradesHistoricalResponse(rsp *http.Response) (*GetTradesHistoricalR
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalServerError
@@ -41104,12 +42370,26 @@ func ParseCancelAllOrdersResponse(rsp *http.Response) (*CancelAllOrdersResponse,
 	case rsp.StatusCode == 204:
 		break // No content-type
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequestError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest UnauthorizedError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ForbiddenError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest RateLimitError
@@ -41246,6 +42526,13 @@ func ParseBatchCancelOrdersV2Response2(rsp *http.Response) (*BatchCancelOrdersV2
 			return nil, err
 		}
 		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalServerError
@@ -41409,6 +42696,13 @@ func ParseCancelOrderV2Response2(rsp *http.Response) (*CancelOrderV2Response2, e
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequestError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest UnauthorizedError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -41416,12 +42710,26 @@ func ParseCancelOrderV2Response2(rsp *http.Response) (*CancelOrderV2Response2, e
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ForbiddenError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest NotFoundError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalServerError
@@ -41538,12 +42846,26 @@ func ParseDecreaseOrderV2Response2(rsp *http.Response) (*DecreaseOrderV2Response
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ForbiddenError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest NotFoundError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalServerError
@@ -41782,6 +43104,20 @@ func ParseGetOrderGroupsResponse2(rsp *http.Response) (*GetOrderGroupsResponse2,
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ForbiddenError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalServerError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -41829,6 +43165,20 @@ func ParseCreateOrderGroupResponse2(rsp *http.Response) (*CreateOrderGroupRespon
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ForbiddenError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalServerError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -41862,6 +43212,13 @@ func ParseDeleteOrderGroupResponse(rsp *http.Response) (*DeleteOrderGroupRespons
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequestError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest UnauthorizedError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -41869,12 +43226,26 @@ func ParseDeleteOrderGroupResponse(rsp *http.Response) (*DeleteOrderGroupRespons
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ForbiddenError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest NotFoundError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalServerError
@@ -41909,6 +43280,13 @@ func ParseGetOrderGroupResponse2(rsp *http.Response) (*GetOrderGroupResponse2, e
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequestError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest UnauthorizedError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -41916,12 +43294,26 @@ func ParseGetOrderGroupResponse2(rsp *http.Response) (*GetOrderGroupResponse2, e
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ForbiddenError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest NotFoundError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalServerError
@@ -41970,12 +43362,26 @@ func ParseUpdateOrderGroupLimitResponse(rsp *http.Response) (*UpdateOrderGroupLi
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ForbiddenError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest NotFoundError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalServerError
@@ -42010,6 +43416,13 @@ func ParseResetOrderGroupResponse(rsp *http.Response) (*ResetOrderGroupResponse,
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequestError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest UnauthorizedError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -42017,12 +43430,26 @@ func ParseResetOrderGroupResponse(rsp *http.Response) (*ResetOrderGroupResponse,
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ForbiddenError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest NotFoundError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalServerError
@@ -42057,6 +43484,13 @@ func ParseTriggerOrderGroupResponse(rsp *http.Response) (*TriggerOrderGroupRespo
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequestError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest UnauthorizedError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -42064,12 +43498,26 @@ func ParseTriggerOrderGroupResponse(rsp *http.Response) (*TriggerOrderGroupRespo
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ForbiddenError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest NotFoundError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalServerError

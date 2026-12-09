@@ -26,8 +26,27 @@ const (
 // RootAddressTemplate is the address of the Root channel.
 //
 // Main WebSocket connection endpoint.
-// Authentication is required during the WebSocket handshake. Clients requesting binary data
+// Authentication is required during the WebSocket handshake: send the `KALSHI-ACCESS-KEY`,
+// `KALSHI-ACCESS-SIGNATURE` and `KALSHI-ACCESS-TIMESTAMP` headers, signing the timestamp followed by
+// `GET` and the path `/trade-api/ws/v2/margin`. Clients requesting binary data
 // should verify the HTTP 101 response echoes `Sec-WebSocket-Protocol: kalshi.margin.sbe.v1`.
+//
+// **One subscription per channel:** a connection holds at most one subscription to each channel. A `subscribe` naming a channel
+// you are already subscribed to does not create a second subscription or return `subscribed`. It is applied to the existing `sid`:
+// on channels with a market filter it adds the listed markets and returns `ok`, or returns an `error`. An empty filter means all
+// markets, so on a `trade`, `fill`, `user_orders` or `corporate_actions` subscription created without a market filter the listed markets
+// become its filter and it stops receiving the others. A `ticker` subscription created without a market filter cannot be narrowed
+// this way: the repeated `subscribe`, like `update_subscription`, returns error code 13, so `unsubscribe`, wait for `unsubscribed`, then `subscribe` again
+// naming the markets. `orderbook_delta` always has a market filter. To change other parameters, `unsubscribe`, wait for `unsubscribed`, then `subscribe` again.
+//
+// **Singular and plural market parameters:** `market_ticker` names one market and `market_tickers` names several; send one of them, not both.
+// If a command gives both, the `subscribe` that creates a subscription uses `market_tickers` and ignores `market_ticker`, while a repeated
+// `subscribe` or an `update_subscription` uses `market_ticker` and ignores `market_tickers`. `user_orders` is the exception on those later
+// commands: it reads only `market_tickers`.
+//
+// **Market IDs:** commands also accept `market_id` (one market UUID) and `market_ids` (several), with the same singular and plural rule.
+// A non-empty market ID that is not a valid UUID returns error code 11. Only `ticker` filters by them: the `subscribe` that creates a
+// subscription applies tickers and IDs together, and later commands that give a ticker ignore the IDs. On every other channel they select no market.
 const RootAddressTemplate = "/"
 
 // ControlFramesAddressTemplate is the address of the ControlFrames channel.
@@ -43,8 +62,10 @@ const ControlFramesAddressTemplate = "/"
 //
 // Requirements:
 //   - authenticated connection
-//   - market specification required via `market_ticker` or `market_tickers`
-//   - sends `orderbook_snapshot` first, then incremental `orderbook_delta` updates
+//   - market specification required via `market_ticker` or `market_tickers`; a first `subscribe` that names no market returns error code 2. On an existing subscription, a repeated `subscribe` with the existing `update_interval_ms`, or an `update_subscription`, that names no market returns error code 14. These channel rules apply to commands that pass command validation; a command that fails validation returns that validation error instead (see the error code table)
+//   - sends `orderbook_snapshot` first, then incremental `orderbook_delta` updates. A snapshot omits `bid` or `ask` when that side of the book is empty
+//   - `delta` is the signed change in resting contracts at `price` on `side`. `client_order_id`, `subaccount`, `subaccount_type` and `last_update_reason` are present only on deltas caused by your own orders
+//   - supports `update_subscription` with `add_markets` and `delete_markets`
 //   - supports `get_snapshot` on `update_subscription` to request a fresh snapshot without changing the subscribed markets. Apply every returned snapshot as a replacement for that market's local book
 //   - each connection has one `orderbook_delta` subscription. A repeated `subscribe` adds new markets to its existing `sid` and sends no snapshot for markets already subscribed
 //   - a repeated `subscribe` must use the existing `update_interval_ms` (omitting it means `0`); a different valid interval returns error code 11 without adding markets. Use `update_subscription` with `add_markets` to add markets without respecifying the interval. To change it, `unsubscribe`, wait for `unsubscribed`, then `subscribe` again
@@ -77,6 +98,7 @@ const OrderbookDeltaAddressTemplate = "orderbook_delta"
 // - market specification optional via `market_ticker` or `market_tickers`; filters follow ticker changes
 // - no snapshot on subscribe; `GET /trade-api/v2/margin/corporate_actions` lists upcoming and recent notices
 // - supports `update_subscription` with `add_markets` and `delete_markets`
+// - an empty market filter means all markets, so adding markets to a subscription created without a filter narrows it: after `add_markets`, or a repeated `subscribe` naming markets, it receives only those markets. Removing the last market with `delete_markets` removes the filter, and the subscription receives every market again
 const CorporateActionsAddressTemplate = "corporate_actions"
 
 // MarketLifecycleV2AddressTemplate is the address of the MarketLifecycleV2 channel.
@@ -86,6 +108,8 @@ const CorporateActionsAddressTemplate = "corporate_actions"
 // Requirements:
 // - no additional channel-level auth beyond the authenticated WebSocket connection
 // - receives every margin market; `market_ticker` filters are not supported
+// - no snapshot on subscribe; a market's state is sent only when it next changes
+// - takes no subscription updates: an `update_subscription` with any action, and a repeated `subscribe`, that pass command validation return `ok` and change nothing. A command that fails validation returns that validation error instead (see the error code table). This channel never returns error code 13
 const MarketLifecycleV2AddressTemplate = "market_lifecycle_v2"
 
 // TickerAddressTemplate is the address of the Ticker channel.
@@ -107,25 +131,33 @@ const MarketLifecycleV2AddressTemplate = "market_lifecycle_v2"
 // - no additional channel-level auth beyond the authenticated WebSocket connection
 // - market specification optional
 // - supports `market_ticker`/`market_tickers`
+// - supports `update_subscription` with `add_markets` and `delete_markets` on a subscription that names markets. A subscription that names no markets cannot be updated; `update_subscription` and a repeated `subscribe` return error code 13
+// - on a subscription that names markets, removing its last market with `delete_markets` removes the filter: it then receives every market and still accepts `update_subscription`
+// - messages carry no `seq`
 const TickerAddressTemplate = "ticker"
 
 // TradeAddressTemplate is the address of the Trade channel.
 //
-// Public notifications for executed margin trades.
+// Public notifications for executed margin trades. `taker_side` is `bid` when the taker bought and `ask` when the taker sold.
 //
 // Requirements:
 // - no additional channel-level auth beyond the authenticated WebSocket connection
 // - market specification optional via `market_ticker` or `market_tickers`
+// - supports `update_subscription` with `add_markets` and `delete_markets`
+// - a repeated `subscribe` or an `update_subscription` without `market_ticker`/`market_tickers` returns error code 14. That error and error code 13 on this channel carry no `id`
+// - an empty market filter means all markets, so adding markets to a subscription created without a filter narrows it: after `add_markets`, or a repeated `subscribe` naming markets, it receives only those markets. Removing the last market with `delete_markets` removes the filter, and the subscription receives trades in every market again
 const TradeAddressTemplate = "trade"
 
 // FillAddressTemplate is the address of the Fill channel.
 //
-// Private fill notifications for the authenticated user on the margin exchange.
+// Private fill notifications for the authenticated user on the margin exchange. `side` is `bid` when you bought and `ask` when you sold.
 //
 // Requirements:
 // - authenticated connection
 // - market specification optional via `market_ticker` or `market_tickers`
 // - supports `update_subscription` with `add_markets` and `delete_markets`
+// - an empty market filter means all markets, so adding markets to a subscription created without a filter narrows it: after `add_markets`, or a repeated `subscribe` naming markets, it receives only those markets. Removing the last market with `delete_markets` removes the filter, and the subscription receives all your fills again
+// - messages carry no `seq`
 const FillAddressTemplate = "fill"
 
 // UserOrdersAddressTemplate is the address of the UserOrders channel.
@@ -134,8 +166,10 @@ const FillAddressTemplate = "fill"
 //
 // Requirements:
 // - authenticated connection
-// - market specification optional via `market_tickers`
-// - supports `update_subscription` with `add_markets` and `delete_markets`
+// - market specification optional via `market_ticker` or `market_tickers` on the initial `subscribe`
+// - supports `update_subscription` with `add_markets` and `delete_markets`; these, and a repeated `subscribe`, read only `market_tickers`
+// - an empty market filter means all markets, so adding markets to a subscription created without a filter narrows it: after `add_markets`, or a repeated `subscribe` naming markets, it receives only those markets. Removing the last market with `delete_markets` removes the filter, and the subscription receives all your orders again
+// - messages carry no `seq`
 const UserOrdersAddressTemplate = "user_orders"
 
 // OrderGroupUpdatesAddressTemplate is the address of the OrderGroupUpdates channel.
@@ -168,7 +202,7 @@ type SubscribeCommandPayload struct {
 	// Unique ID of the command request. Generated by the client and should be unique within a WS session.
 	// The simplest way to use it would be to start from 1 and then increment the value for every new command sent to the server.
 	// If the id is set to 0, the server treats it the same way as if there was no id.
-	ID     CommandID                     `json:"id"`
+	ID     *CommandID                    `json:"id,omitempty"`
 	Cmd    string                        `json:"cmd"`
 	Params SubscribeCommandPayloadParams `json:"params"`
 }
@@ -181,7 +215,7 @@ func (v *SubscribeCommandPayload) UnmarshalJSON(data []byte) error {
 		return err
 	}
 
-	if err := asyncapirt.RequireKeys("SubscribeCommandPayload", members, "id", "cmd", "params"); err != nil {
+	if err := asyncapirt.RequireKeys("SubscribeCommandPayload", members, "cmd", "params"); err != nil {
 		return err
 	}
 
@@ -220,8 +254,10 @@ func (v SubscribeCommandPayload) MarshalJSON() ([]byte, error) {
 
 // Validate checks the constraints the schema declares for SubscribeCommandPayload.
 func (v SubscribeCommandPayload) Validate() error {
-	if err := asyncapirt.CheckMinimum("id", float64(v.ID), 0); err != nil {
-		return err
+	if v.ID != nil {
+		if err := asyncapirt.CheckMinimum("id", float64((*v.ID)), 0); err != nil {
+			return err
+		}
 	}
 	if err := v.Params.Validate(); err != nil {
 		return ctxerrors.Wrap(err, "params")
@@ -239,6 +275,8 @@ type SubscribeCommandPayloadParams struct {
 	//
 	// Default: false
 	SendInitialSnapshot *bool `json:"send_initial_snapshot,omitempty"`
+	// If true, `ok` responses on `orderbook_delta`, `ticker`, `trade`, `fill` and `user_orders` subscriptions omit the `market_tickers` list.
+	//
 	// Default: false
 	SkipTickerAck *bool `json:"skip_ticker_ack,omitempty"`
 	// Orderbook channel only. Opts in to conflated `orderbook_delta` updates: one net delta per
@@ -368,7 +406,7 @@ type UnsubscribeCommandPayload struct {
 	// Unique ID of the command request. Generated by the client and should be unique within a WS session.
 	// The simplest way to use it would be to start from 1 and then increment the value for every new command sent to the server.
 	// If the id is set to 0, the server treats it the same way as if there was no id.
-	ID     CommandID                       `json:"id"`
+	ID     *CommandID                      `json:"id,omitempty"`
 	Cmd    string                          `json:"cmd"`
 	Params UnsubscribeCommandPayloadParams `json:"params"`
 }
@@ -381,7 +419,7 @@ func (v *UnsubscribeCommandPayload) UnmarshalJSON(data []byte) error {
 		return err
 	}
 
-	if err := asyncapirt.RequireKeys("UnsubscribeCommandPayload", members, "id", "cmd", "params"); err != nil {
+	if err := asyncapirt.RequireKeys("UnsubscribeCommandPayload", members, "cmd", "params"); err != nil {
 		return err
 	}
 
@@ -420,8 +458,10 @@ func (v UnsubscribeCommandPayload) MarshalJSON() ([]byte, error) {
 
 // Validate checks the constraints the schema declares for UnsubscribeCommandPayload.
 func (v UnsubscribeCommandPayload) Validate() error {
-	if err := asyncapirt.CheckMinimum("id", float64(v.ID), 0); err != nil {
-		return err
+	if v.ID != nil {
+		if err := asyncapirt.CheckMinimum("id", float64((*v.ID)), 0); err != nil {
+			return err
+		}
 	}
 	if err := v.Params.Validate(); err != nil {
 		return ctxerrors.Wrap(err, "params")
@@ -478,7 +518,7 @@ type UpdateSubscriptionCommandPayload struct {
 	// Unique ID of the command request. Generated by the client and should be unique within a WS session.
 	// The simplest way to use it would be to start from 1 and then increment the value for every new command sent to the server.
 	// If the id is set to 0, the server treats it the same way as if there was no id.
-	ID     CommandID                              `json:"id"`
+	ID     *CommandID                             `json:"id,omitempty"`
 	Cmd    string                                 `json:"cmd"`
 	Params UpdateSubscriptionCommandPayloadParams `json:"params"`
 }
@@ -491,7 +531,7 @@ func (v *UpdateSubscriptionCommandPayload) UnmarshalJSON(data []byte) error {
 		return err
 	}
 
-	if err := asyncapirt.RequireKeys("UpdateSubscriptionCommandPayload", members, "id", "cmd", "params"); err != nil {
+	if err := asyncapirt.RequireKeys("UpdateSubscriptionCommandPayload", members, "cmd", "params"); err != nil {
 		return err
 	}
 
@@ -530,8 +570,10 @@ func (v UpdateSubscriptionCommandPayload) MarshalJSON() ([]byte, error) {
 
 // Validate checks the constraints the schema declares for UpdateSubscriptionCommandPayload.
 func (v UpdateSubscriptionCommandPayload) Validate() error {
-	if err := asyncapirt.CheckMinimum("id", float64(v.ID), 0); err != nil {
-		return err
+	if v.ID != nil {
+		if err := asyncapirt.CheckMinimum("id", float64((*v.ID)), 0); err != nil {
+			return err
+		}
 	}
 	if err := v.Params.Validate(); err != nil {
 		return ctxerrors.Wrap(err, "params")
@@ -632,8 +674,8 @@ type ListSubscriptionsCommandPayload struct {
 	// Unique ID of the command request. Generated by the client and should be unique within a WS session.
 	// The simplest way to use it would be to start from 1 and then increment the value for every new command sent to the server.
 	// If the id is set to 0, the server treats it the same way as if there was no id.
-	ID  CommandID `json:"id"`
-	Cmd string    `json:"cmd"`
+	ID  *CommandID `json:"id,omitempty"`
+	Cmd string     `json:"cmd"`
 }
 
 // UnmarshalJSON decodes ListSubscriptionsCommandPayload strictly. Required properties must be
@@ -644,7 +686,7 @@ func (v *ListSubscriptionsCommandPayload) UnmarshalJSON(data []byte) error {
 		return err
 	}
 
-	if err := asyncapirt.RequireKeys("ListSubscriptionsCommandPayload", members, "id", "cmd"); err != nil {
+	if err := asyncapirt.RequireKeys("ListSubscriptionsCommandPayload", members, "cmd"); err != nil {
 		return err
 	}
 
@@ -683,8 +725,10 @@ func (v ListSubscriptionsCommandPayload) MarshalJSON() ([]byte, error) {
 
 // Validate checks the constraints the schema declares for ListSubscriptionsCommandPayload.
 func (v ListSubscriptionsCommandPayload) Validate() error {
-	if err := asyncapirt.CheckMinimum("id", float64(v.ID), 0); err != nil {
-		return err
+	if v.ID != nil {
+		if err := asyncapirt.CheckMinimum("id", float64((*v.ID)), 0); err != nil {
+			return err
+		}
 	}
 
 	return nil
@@ -808,7 +852,10 @@ type UnsubscribedResponsePayload struct {
 	ID *CommandID `json:"id,omitempty"`
 	// Server-generated subscription identifier (sid) used to identify the channel
 	Sid SubscriptionID `json:"sid"`
-	// Sequential number that should be checked if you want to guarantee you received all the messages. Used for snapshot/delta consistency
+	// Sequential number that should be checked if you want to guarantee you received all the messages. Used for snapshot/delta consistency.
+	// Each subscription (`sid`) has its own sequence, starting at 1 and increasing by 1 with every message that carries `seq`.
+	// On channels whose data messages carry `seq`, `ok` and `error` responses sent on that `sid` also take a sequence number.
+	// `ticker`, `fill` and `user_orders` data messages carry no `seq`; on every channel the final `unsubscribed` does.
 	Seq SequenceNumber `json:"seq"`
 	// Unix timestamp in milliseconds when Kalshi queued this message at the network layer.
 	SendingTsMs *SendingTimestampMs `json:"sending_ts_ms,omitempty"`
@@ -885,7 +932,10 @@ type OkResponsePayload struct {
 	ID *CommandID `json:"id,omitempty"`
 	// Server-generated subscription identifier (sid) used to identify the channel
 	Sid *SubscriptionID `json:"sid,omitempty"`
-	// Sequential number that should be checked if you want to guarantee you received all the messages. Used for snapshot/delta consistency
+	// Sequential number that should be checked if you want to guarantee you received all the messages. Used for snapshot/delta consistency.
+	// Each subscription (`sid`) has its own sequence, starting at 1 and increasing by 1 with every message that carries `seq`.
+	// On channels whose data messages carry `seq`, `ok` and `error` responses sent on that `sid` also take a sequence number.
+	// `ticker`, `fill` and `user_orders` data messages carry no `seq`; on every channel the final `unsubscribed` does.
 	Seq *SequenceNumber       `json:"seq,omitempty"`
 	Msg *OkResponsePayloadMsg `json:"msg,omitempty"`
 	// Unix timestamp in milliseconds when Kalshi queued this message at the network layer.
@@ -1117,7 +1167,10 @@ type ErrorResponsePayload struct {
 	ID *CommandID `json:"id,omitempty"`
 	// Server-generated subscription identifier (sid) used to identify the channel
 	Sid *SubscriptionID `json:"sid,omitempty"`
-	// Sequential number that should be checked if you want to guarantee you received all the messages. Used for snapshot/delta consistency
+	// Sequential number that should be checked if you want to guarantee you received all the messages. Used for snapshot/delta consistency.
+	// Each subscription (`sid`) has its own sequence, starting at 1 and increasing by 1 with every message that carries `seq`.
+	// On channels whose data messages carry `seq`, `ok` and `error` responses sent on that `sid` also take a sequence number.
+	// `ticker`, `fill` and `user_orders` data messages carry no `seq`; on every channel the final `unsubscribed` does.
 	Seq *SequenceNumber         `json:"seq,omitempty"`
 	Msg ErrorResponsePayloadMsg `json:"msg"`
 	// Unix timestamp in milliseconds when Kalshi queued this message at the network layer.
@@ -1293,7 +1346,10 @@ type MarginOrderbookSnapshotPayload struct {
 	ID *CommandID `json:"id,omitempty"`
 	// Server-generated subscription identifier (sid) used to identify the channel
 	Sid SubscriptionID `json:"sid"`
-	// Sequential number that should be checked if you want to guarantee you received all the messages. Used for snapshot/delta consistency
+	// Sequential number that should be checked if you want to guarantee you received all the messages. Used for snapshot/delta consistency.
+	// Each subscription (`sid`) has its own sequence, starting at 1 and increasing by 1 with every message that carries `seq`.
+	// On channels whose data messages carry `seq`, `ok` and `error` responses sent on that `sid` also take a sequence number.
+	// `ticker`, `fill` and `user_orders` data messages carry no `seq`; on every channel the final `unsubscribed` does.
 	Seq SequenceNumber                    `json:"seq"`
 	Msg MarginOrderbookSnapshotPayloadMsg `json:"msg"`
 	// Unix timestamp in milliseconds when Kalshi queued this message at the network layer.
@@ -1427,7 +1483,10 @@ type MarginOrderbookDeltaPayload struct {
 	Type string `json:"type"`
 	// Server-generated subscription identifier (sid) used to identify the channel
 	Sid SubscriptionID `json:"sid"`
-	// Sequential number that should be checked if you want to guarantee you received all the messages. Used for snapshot/delta consistency
+	// Sequential number that should be checked if you want to guarantee you received all the messages. Used for snapshot/delta consistency.
+	// Each subscription (`sid`) has its own sequence, starting at 1 and increasing by 1 with every message that carries `seq`.
+	// On channels whose data messages carry `seq`, `ok` and `error` responses sent on that `sid` also take a sequence number.
+	// `ticker`, `fill` and `user_orders` data messages carry no `seq`; on every channel the final `unsubscribed` does.
 	Seq SequenceNumber                 `json:"seq"`
 	Msg MarginOrderbookDeltaPayloadMsg `json:"msg"`
 	// Unix timestamp in milliseconds when Kalshi queued this message at the network layer.
@@ -1625,7 +1684,10 @@ type MarginCorporateActionsDeltaPayload struct {
 	Type string `json:"type"`
 	// Server-generated subscription identifier (sid) used to identify the channel
 	Sid SubscriptionID `json:"sid"`
-	// Sequential number that should be checked if you want to guarantee you received all the messages. Used for snapshot/delta consistency
+	// Sequential number that should be checked if you want to guarantee you received all the messages. Used for snapshot/delta consistency.
+	// Each subscription (`sid`) has its own sequence, starting at 1 and increasing by 1 with every message that carries `seq`.
+	// On channels whose data messages carry `seq`, `ok` and `error` responses sent on that `sid` also take a sequence number.
+	// `ticker`, `fill` and `user_orders` data messages carry no `seq`; on every channel the final `unsubscribed` does.
 	Seq SequenceNumber                        `json:"seq"`
 	Msg MarginCorporateActionsDeltaPayloadMsg `json:"msg"`
 	// Unix timestamp in milliseconds when Kalshi queued this message at the network layer.
@@ -1938,7 +2000,10 @@ type MarginMarketLifecycleV2Payload struct {
 	Type string `json:"type"`
 	// Server-generated subscription identifier (sid) used to identify the channel
 	Sid SubscriptionID `json:"sid"`
-	// Sequential number that should be checked if you want to guarantee you received all the messages. Used for snapshot/delta consistency
+	// Sequential number that should be checked if you want to guarantee you received all the messages. Used for snapshot/delta consistency.
+	// Each subscription (`sid`) has its own sequence, starting at 1 and increasing by 1 with every message that carries `seq`.
+	// On channels whose data messages carry `seq`, `ok` and `error` responses sent on that `sid` also take a sequence number.
+	// `ticker`, `fill` and `user_orders` data messages carry no `seq`; on every channel the final `unsubscribed` does.
 	Seq SequenceNumber                    `json:"seq"`
 	Msg MarginMarketLifecycleV2PayloadMsg `json:"msg"`
 	// Unix timestamp in milliseconds when Kalshi queued this message at the network layer.
@@ -2376,7 +2441,10 @@ type MarginTradePayload struct {
 	Type string `json:"type"`
 	// Server-generated subscription identifier (sid) used to identify the channel
 	Sid SubscriptionID `json:"sid"`
-	// Sequential number that should be checked if you want to guarantee you received all the messages. Used for snapshot/delta consistency
+	// Sequential number that should be checked if you want to guarantee you received all the messages. Used for snapshot/delta consistency.
+	// Each subscription (`sid`) has its own sequence, starting at 1 and increasing by 1 with every message that carries `seq`.
+	// On channels whose data messages carry `seq`, `ok` and `error` responses sent on that `sid` also take a sequence number.
+	// `ticker`, `fill` and `user_orders` data messages carry no `seq`; on every channel the final `unsubscribed` does.
 	Seq SequenceNumber        `json:"seq"`
 	Msg MarginTradePayloadMsg `json:"msg"`
 	// Unix timestamp in milliseconds when Kalshi queued this message at the network layer.
@@ -2837,7 +2905,10 @@ type OrderGroupUpdatesPayload struct {
 	Type string `json:"type"`
 	// Server-generated subscription identifier (sid) used to identify the channel
 	Sid SubscriptionID `json:"sid"`
-	// Sequential number that should be checked if you want to guarantee you received all the messages. Used for snapshot/delta consistency
+	// Sequential number that should be checked if you want to guarantee you received all the messages. Used for snapshot/delta consistency.
+	// Each subscription (`sid`) has its own sequence, starting at 1 and increasing by 1 with every message that carries `seq`.
+	// On channels whose data messages carry `seq`, `ok` and `error` responses sent on that `sid` also take a sequence number.
+	// `ticker`, `fill` and `user_orders` data messages carry no `seq`; on every channel the final `unsubscribed` does.
 	Seq SequenceNumber              `json:"seq"`
 	Msg OrderGroupUpdatesPayloadMsg `json:"msg"`
 	// Unix timestamp in milliseconds when Kalshi queued this message at the network layer.
@@ -2974,7 +3045,10 @@ type MarginExchangeStatusPayload struct {
 	Type string `json:"type"`
 	// Server-generated subscription identifier (sid) used to identify the channel
 	Sid SubscriptionID `json:"sid"`
-	// Sequential number that should be checked if you want to guarantee you received all the messages. Used for snapshot/delta consistency
+	// Sequential number that should be checked if you want to guarantee you received all the messages. Used for snapshot/delta consistency.
+	// Each subscription (`sid`) has its own sequence, starting at 1 and increasing by 1 with every message that carries `seq`.
+	// On channels whose data messages carry `seq`, `ok` and `error` responses sent on that `sid` also take a sequence number.
+	// `ticker`, `fill` and `user_orders` data messages carry no `seq`; on every channel the final `unsubscribed` does.
 	Seq SequenceNumber                 `json:"seq"`
 	Msg MarginExchangeStatusPayloadMsg `json:"msg"`
 	// Unix timestamp in milliseconds when Kalshi queued this message at the network layer.
