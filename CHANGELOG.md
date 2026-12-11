@@ -2,6 +2,11 @@
 
 All notable changes per release. Versions follow [semver](https://semver.org).
 
+## v0.18.1, 2026-12-11
+
+- Updated the Go toolchain to 1.26.12 in `go.mod` and `Dockerfile.dev`, which now pins the `golang:1.26.12-trixie` image. Go 1.26.11 had three `net/http` standard library vulnerabilities that `make sec` reported.
+- Updated the Go version in the agent skill setup reference to 1.26.12. The public API has no changes.
+
 ## v0.18.0, 2026-12-09
 
 - Breaking: `Market.FunctionalStrike` is removed from the REST types. Kalshi dropped the field from the spec.
