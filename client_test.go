@@ -19,7 +19,7 @@ import (
 
 const (
 	testKeyID      = "a952bcbe-ec3b-4b5b-b8f9-11dae589608c"
-	testRSAKeyBits = 2048
+	testRSAKeyBits = 3072
 	apiBasePath    = "/trade-api/v2"
 	balancePath    = apiBasePath + "/portfolio/balance"
 	testSubaccount = 2

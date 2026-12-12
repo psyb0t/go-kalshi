@@ -4035,6 +4035,11 @@ type GetMultivariateEventsResponse struct {
 	Events []EventData `json:"events"`
 }
 
+// GetOrderGroupMultipliersResponse defines model for GetOrderGroupMultipliersResponse.
+type GetOrderGroupMultipliersResponse struct {
+	OrderGroupMultipliers []OrderGroupMultiplier `json:"order_group_multipliers"`
+}
+
 // GetOrderGroupResponse defines model for GetOrderGroupResponse.
 type GetOrderGroupResponse struct {
 	// ContractsLimitFp Fixed-point contract count string (2 decimals, e.g., "10.00"; referred to as "fp" in field names). Requests accept 0-2 decimal places (e.g., "10", "10.0", "10.00"); responses always emit 2 decimals. Fractional contract values (e.g., "2.50") are supported; the minimum granularity is 0.01 contracts.
@@ -5066,6 +5071,26 @@ type OrderGroup struct {
 	IsAutoCancelEnabled bool `json:"is_auto_cancel_enabled"`
 }
 
+// OrderGroupMultiplier defines model for OrderGroupMultiplier.
+type OrderGroupMultiplier struct {
+	// ExchangeIndex Identifier for an exchange shard.
+	//
+	// Example: 0
+	ExchangeIndex ExchangeIndex `json:"exchange_index"`
+
+	// LastUpdatedTs Last time this multiplier was set.
+	LastUpdatedTs time.Time `json:"last_updated_ts"`
+
+	// MarketTicker Market the multiplier applies to.
+	MarketTicker string `json:"market_ticker"`
+
+	// Multiplier Contracts added to an order group's rolling total for each contract matched in this market. 0 exempts the market.
+	Multiplier int `json:"multiplier"`
+
+	// SubaccountNumber Subaccount number the multiplier belongs to (0 for primary, 1-63 for subaccounts).
+	SubaccountNumber int `json:"subaccount_number"`
+}
+
 // OrderQueuePosition defines model for OrderQueuePosition.
 type OrderQueuePosition struct {
 	// MarketTicker The market ticker
@@ -6017,6 +6042,15 @@ type UpdateOrderGroupLimitRequest struct {
 	//
 	// Example: 10.00
 	ContractsLimitFp *FixedPointCount `json:"contracts_limit_fp,omitempty"`
+}
+
+// UpdateOrderGroupMultiplierRequest defines model for UpdateOrderGroupMultiplierRequest.
+type UpdateOrderGroupMultiplierRequest struct {
+	// MarketTicker Market the multiplier applies to.
+	MarketTicker string `json:"market_ticker" validate:"required"`
+
+	// Multiplier Contracts added to an order group's rolling total for each contract matched in this market. 1 restores the default and 0 exempts the market.
+	Multiplier *int `json:"multiplier" validate:"required,gte=0,lte=10000"`
 }
 
 // UpdateSubaccountNettingRequest defines model for UpdateSubaccountNettingRequest.
@@ -7138,6 +7172,18 @@ type GetIntraExchangeInstanceTransfersParams struct {
 	Cursor CursorQuery `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// GetOrderGroupMultipliersParams defines parameters for GetOrderGroupMultipliers.
+type GetOrderGroupMultipliersParams struct {
+	// Subaccount Subaccount number (0 for primary, 1-63 for subaccounts). If omitted, defaults to all subaccounts. Subaccount-restricted API keys can pass only their locked subaccount; on portfolio and historical endpoints, omitting it scopes the request to that subaccount.
+	Subaccount *SubaccountQuery `form:"subaccount,omitempty" json:"subaccount,omitempty"`
+}
+
+// UpdateOrderGroupMultiplierParams defines parameters for UpdateOrderGroupMultiplier.
+type UpdateOrderGroupMultiplierParams struct {
+	// Subaccount Subaccount number (0 for primary, 1-63 for subaccounts). Defaults to 0. Subaccount-restricted API keys default to their locked subaccount and must omit this parameter or pass their locked subaccount.
+	Subaccount *SubaccountQueryDefaultPrimary `form:"subaccount,omitempty" json:"subaccount,omitempty"`
+}
+
 // GetOrderGroupsParams defines parameters for GetOrderGroups.
 type GetOrderGroupsParams struct {
 	// Subaccount Subaccount number (0 for primary, 1-63 for subaccounts). If omitted, defaults to all subaccounts. Subaccount-restricted API keys can pass only their locked subaccount; on portfolio and historical endpoints, omitting it scopes the request to that subaccount.
@@ -7526,6 +7572,9 @@ type DecreaseOrderV2JSONRequestBody = DecreaseOrderV2Request
 
 // IntraExchangeInstanceTransferJSONRequestBody defines body for IntraExchangeInstanceTransfer for application/json ContentType.
 type IntraExchangeInstanceTransferJSONRequestBody = IntraExchangeInstanceTransferRequest
+
+// UpdateOrderGroupMultiplierJSONRequestBody defines body for UpdateOrderGroupMultiplier for application/json ContentType.
+type UpdateOrderGroupMultiplierJSONRequestBody = UpdateOrderGroupMultiplierRequest
 
 // CreateOrderGroupJSONRequestBody defines body for CreateOrderGroup for application/json ContentType.
 type CreateOrderGroupJSONRequestBody = CreateOrderGroupRequest
@@ -9150,6 +9199,31 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /portfolio/intra_exchange_instance_transfers/{transfer_id} (the `GetIntraExchangeInstanceTransfer` operationId).
 	GetIntraExchangeInstanceTransfer(ctx context.Context, transferId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetOrderGroupMultipliers Get Order Group Multipliers
+	//
+	// Retrieves the order group multipliers the authenticated user has set. Markets left at the default of 1 are not listed, and a recent update can take a moment to appear.
+	//
+	// Corresponds with GET /portfolio/order_group_multipliers (the `GetOrderGroupMultipliers` operationId).
+	GetOrderGroupMultipliers(ctx context.Context, params *GetOrderGroupMultipliersParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateOrderGroupMultiplierWithBody Update Order Group Multiplier
+	//
+	// Sets how much one market's fills count toward order group limits for a subaccount. Each contract matched in the market adds `multiplier` contracts to the rolling 15-second total of the order's group. Markets with no multiplier count 1 per contract, and a multiplier of 0 exempts the market. The new value applies to later fills only, and it is cleared when the market settles.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /portfolio/order_group_multipliers (the `UpdateOrderGroupMultiplier` operationId).
+	UpdateOrderGroupMultiplierWithBody(ctx context.Context, params *UpdateOrderGroupMultiplierParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateOrderGroupMultiplier Update Order Group Multiplier
+	//
+	// Sets how much one market's fills count toward order group limits for a subaccount. Each contract matched in the market adds `multiplier` contracts to the rolling 15-second total of the order's group. Markets with no multiplier count 1 per contract, and a multiplier of 0 exempts the market. The new value applies to later fills only, and it is cleared when the market settles.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /portfolio/order_group_multipliers (the `UpdateOrderGroupMultiplier` operationId).
+	UpdateOrderGroupMultiplier(ctx context.Context, params *UpdateOrderGroupMultiplierParams, body UpdateOrderGroupMultiplierJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetOrderGroups Get Order Groups
 	//
@@ -12562,6 +12636,61 @@ func (c *Client) GetIntraExchangeInstanceTransfers(ctx context.Context, params *
 // Corresponds with GET /portfolio/intra_exchange_instance_transfers/{transfer_id} (the `GetIntraExchangeInstanceTransfer` operationId).
 func (c *Client) GetIntraExchangeInstanceTransfer(ctx context.Context, transferId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetIntraExchangeInstanceTransferRequest(c.Server, transferId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetOrderGroupMultipliers Get Order Group Multipliers
+//
+// Retrieves the order group multipliers the authenticated user has set. Markets left at the default of 1 are not listed, and a recent update can take a moment to appear.
+//
+// Corresponds with GET /portfolio/order_group_multipliers (the `GetOrderGroupMultipliers` operationId).
+func (c *Client) GetOrderGroupMultipliers(ctx context.Context, params *GetOrderGroupMultipliersParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetOrderGroupMultipliersRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateOrderGroupMultiplierWithBody Update Order Group Multiplier
+//
+// Sets how much one market's fills count toward order group limits for a subaccount. Each contract matched in the market adds `multiplier` contracts to the rolling 15-second total of the order's group. Markets with no multiplier count 1 per contract, and a multiplier of 0 exempts the market. The new value applies to later fills only, and it is cleared when the market settles.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /portfolio/order_group_multipliers (the `UpdateOrderGroupMultiplier` operationId).
+func (c *Client) UpdateOrderGroupMultiplierWithBody(ctx context.Context, params *UpdateOrderGroupMultiplierParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateOrderGroupMultiplierRequestWithBody(c.Server, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateOrderGroupMultiplier Update Order Group Multiplier
+//
+// Sets how much one market's fills count toward order group limits for a subaccount. Each contract matched in the market adds `multiplier` contracts to the rolling 15-second total of the order's group. Markets with no multiplier count 1 per contract, and a multiplier of 0 exempts the market. The new value applies to later fills only, and it is cleared when the market settles.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /portfolio/order_group_multipliers (the `UpdateOrderGroupMultiplier` operationId).
+func (c *Client) UpdateOrderGroupMultiplier(ctx context.Context, params *UpdateOrderGroupMultiplierParams, body UpdateOrderGroupMultiplierJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateOrderGroupMultiplierRequest(c.Server, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -19978,6 +20107,127 @@ func NewGetIntraExchangeInstanceTransferRequest(server string, transferId string
 	return req, nil
 }
 
+// NewGetOrderGroupMultipliersRequest constructs an http.Request for the GetOrderGroupMultipliers method
+func NewGetOrderGroupMultipliersRequest(server string, params *GetOrderGroupMultipliersParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/portfolio/order_group_multipliers")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Subaccount != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "subaccount", *params.Subaccount, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateOrderGroupMultiplierRequest calls the generic UpdateOrderGroupMultiplier builder with application/json body
+func NewUpdateOrderGroupMultiplierRequest(server string, params *UpdateOrderGroupMultiplierParams, body UpdateOrderGroupMultiplierJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateOrderGroupMultiplierRequestWithBody(server, params, "application/json", bodyReader)
+}
+
+// NewUpdateOrderGroupMultiplierRequestWithBody constructs an http.Request for the UpdateOrderGroupMultiplier method, with any body, and a specified content type
+func NewUpdateOrderGroupMultiplierRequestWithBody(server string, params *UpdateOrderGroupMultiplierParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/portfolio/order_group_multipliers")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Subaccount != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "subaccount", *params.Subaccount, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetOrderGroupsRequest constructs an http.Request for the GetOrderGroups method
 func NewGetOrderGroupsRequest(server string, params *GetOrderGroupsParams) (*http.Request, error) {
 	var err error
@@ -24047,6 +24297,33 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /portfolio/intra_exchange_instance_transfers/{transfer_id} (the `GetIntraExchangeInstanceTransfer` operationId).
 	GetIntraExchangeInstanceTransferWithResponse(ctx context.Context, transferId string, reqEditors ...RequestEditorFn) (*GetIntraExchangeInstanceTransferResponse2, error)
+
+	// GetOrderGroupMultipliersWithResponse Get Order Group Multipliers
+	//
+	// Retrieves the order group multipliers the authenticated user has set. Markets left at the default of 1 are not listed, and a recent update can take a moment to appear.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /portfolio/order_group_multipliers (the `GetOrderGroupMultipliers` operationId).
+	GetOrderGroupMultipliersWithResponse(ctx context.Context, params *GetOrderGroupMultipliersParams, reqEditors ...RequestEditorFn) (*GetOrderGroupMultipliersResponse2, error)
+
+	// UpdateOrderGroupMultiplierWithBodyWithResponse Update Order Group Multiplier
+	//
+	// Sets how much one market's fills count toward order group limits for a subaccount. Each contract matched in the market adds `multiplier` contracts to the rolling 15-second total of the order's group. Markets with no multiplier count 1 per contract, and a multiplier of 0 exempts the market. The new value applies to later fills only, and it is cleared when the market settles.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /portfolio/order_group_multipliers (the `UpdateOrderGroupMultiplier` operationId).
+	UpdateOrderGroupMultiplierWithBodyWithResponse(ctx context.Context, params *UpdateOrderGroupMultiplierParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateOrderGroupMultiplierResponse, error)
+
+	// UpdateOrderGroupMultiplierWithResponse Update Order Group Multiplier
+	//
+	// Sets how much one market's fills count toward order group limits for a subaccount. Each contract matched in the market adds `multiplier` contracts to the rolling 15-second total of the order's group. Markets with no multiplier count 1 per contract, and a multiplier of 0 exempts the market. The new value applies to later fills only, and it is cleared when the market settles.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /portfolio/order_group_multipliers (the `UpdateOrderGroupMultiplier` operationId).
+	UpdateOrderGroupMultiplierWithResponse(ctx context.Context, params *UpdateOrderGroupMultiplierParams, body UpdateOrderGroupMultiplierJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateOrderGroupMultiplierResponse, error)
 
 	// GetOrderGroupsWithResponse Get Order Groups
 	//
@@ -31638,6 +31915,137 @@ func (r GetIntraExchangeInstanceTransferResponse2) ContentType() string {
 	return ""
 }
 
+type GetOrderGroupMultipliersResponse2 struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *GetOrderGroupMultipliersResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequestError
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedError
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerError
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetOrderGroupMultipliersResponse2) GetJSON200() *GetOrderGroupMultipliersResponse {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetOrderGroupMultipliersResponse2) GetJSON400() *BadRequestError {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetOrderGroupMultipliersResponse2) GetJSON401() *UnauthorizedError {
+	return r.JSON401
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetOrderGroupMultipliersResponse2) GetJSON500() *InternalServerError {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetOrderGroupMultipliersResponse2) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetOrderGroupMultipliersResponse2) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetOrderGroupMultipliersResponse2) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetOrderGroupMultipliersResponse2) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateOrderGroupMultiplierResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *EmptyResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequestError
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedError
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundError
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerError
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateOrderGroupMultiplierResponse) GetJSON200() *EmptyResponse {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r UpdateOrderGroupMultiplierResponse) GetJSON400() *BadRequestError {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r UpdateOrderGroupMultiplierResponse) GetJSON401() *UnauthorizedError {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r UpdateOrderGroupMultiplierResponse) GetJSON404() *NotFoundError {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r UpdateOrderGroupMultiplierResponse) GetJSON500() *InternalServerError {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateOrderGroupMultiplierResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateOrderGroupMultiplierResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateOrderGroupMultiplierResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateOrderGroupMultiplierResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetOrderGroupsResponse2 struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -36513,6 +36921,51 @@ func (c *ClientWithResponses) GetIntraExchangeInstanceTransferWithResponse(ctx c
 		return nil, err
 	}
 	return ParseGetIntraExchangeInstanceTransferResponse2(rsp)
+}
+
+// GetOrderGroupMultipliersWithResponse Get Order Group Multipliers
+//
+// Retrieves the order group multipliers the authenticated user has set. Markets left at the default of 1 are not listed, and a recent update can take a moment to appear.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /portfolio/order_group_multipliers (the `GetOrderGroupMultipliers` operationId).
+func (c *ClientWithResponses) GetOrderGroupMultipliersWithResponse(ctx context.Context, params *GetOrderGroupMultipliersParams, reqEditors ...RequestEditorFn) (*GetOrderGroupMultipliersResponse2, error) {
+	rsp, err := c.GetOrderGroupMultipliers(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetOrderGroupMultipliersResponse2(rsp)
+}
+
+// UpdateOrderGroupMultiplierWithBodyWithResponse Update Order Group Multiplier
+//
+// Sets how much one market's fills count toward order group limits for a subaccount. Each contract matched in the market adds `multiplier` contracts to the rolling 15-second total of the order's group. Markets with no multiplier count 1 per contract, and a multiplier of 0 exempts the market. The new value applies to later fills only, and it is cleared when the market settles.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /portfolio/order_group_multipliers (the `UpdateOrderGroupMultiplier` operationId).
+func (c *ClientWithResponses) UpdateOrderGroupMultiplierWithBodyWithResponse(ctx context.Context, params *UpdateOrderGroupMultiplierParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateOrderGroupMultiplierResponse, error) {
+	rsp, err := c.UpdateOrderGroupMultiplierWithBody(ctx, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateOrderGroupMultiplierResponse(rsp)
+}
+
+// UpdateOrderGroupMultiplierWithResponse Update Order Group Multiplier
+//
+// Sets how much one market's fills count toward order group limits for a subaccount. Each contract matched in the market adds `multiplier` contracts to the rolling 15-second total of the order's group. Markets with no multiplier count 1 per contract, and a multiplier of 0 exempts the market. The new value applies to later fills only, and it is cleared when the market settles.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /portfolio/order_group_multipliers (the `UpdateOrderGroupMultiplier` operationId).
+func (c *ClientWithResponses) UpdateOrderGroupMultiplierWithResponse(ctx context.Context, params *UpdateOrderGroupMultiplierParams, body UpdateOrderGroupMultiplierJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateOrderGroupMultiplierResponse, error) {
+	rsp, err := c.UpdateOrderGroupMultiplier(ctx, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateOrderGroupMultiplierResponse(rsp)
 }
 
 // GetOrderGroupsWithResponse Get Order Groups
@@ -43042,6 +43495,107 @@ func ParseGetIntraExchangeInstanceTransferResponse2(rsp *http.Response) (*GetInt
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest UnauthorizedError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFoundError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalServerError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetOrderGroupMultipliersResponse2 parses an HTTP response from a GetOrderGroupMultipliersWithResponse call
+func ParseGetOrderGroupMultipliersResponse2(rsp *http.Response) (*GetOrderGroupMultipliersResponse2, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetOrderGroupMultipliersResponse2{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest GetOrderGroupMultipliersResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequestError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest UnauthorizedError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalServerError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateOrderGroupMultiplierResponse parses an HTTP response from a UpdateOrderGroupMultiplierWithResponse call
+func ParseUpdateOrderGroupMultiplierResponse(rsp *http.Response) (*UpdateOrderGroupMultiplierResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateOrderGroupMultiplierResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest EmptyResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequestError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest UnauthorizedError

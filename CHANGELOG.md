@@ -2,6 +2,14 @@
 
 All notable changes per release. Versions follow [semver](https://semver.org).
 
+## v0.18.2, 2026-12-12
+
+- Adds the order group multipliers endpoints. `GET /portfolio/order_group_multipliers` is `GetOrderGroupMultipliers` and `PUT /portfolio/order_group_multipliers` is `UpdateOrderGroupMultiplier`, with `WithBody` and `WithResponse` variants on `Client`, `ClientWithResponses`, `ClientInterface` and `ClientWithResponsesInterface`.
+- Adds the types `OrderGroupMultiplier`, `GetOrderGroupMultipliersResponse`, `GetOrderGroupMultipliersParams`, `UpdateOrderGroupMultiplierRequest`, `UpdateOrderGroupMultiplierParams` and `UpdateOrderGroupMultiplierJSONRequestBody`, plus the response wrappers `GetOrderGroupMultipliersResponse2` and `UpdateOrderGroupMultiplierResponse`. A multiplier sets how many contracts each matched contract in a market adds to an order group's rolling total. 0 exempts the market and 1 is the default.
+- Adds `NewGetOrderGroupMultipliersRequest`, `NewUpdateOrderGroupMultiplierRequest`, `NewUpdateOrderGroupMultiplierRequestWithBody`, `ParseGetOrderGroupMultipliersResponse2` and `ParseUpdateOrderGroupMultiplierResponse`.
+- Code that implements `ClientInterface` or `ClientWithResponsesInterface` itself, such as a mock, must add the new methods.
+- The test RSA keys in `client_test.go` and `auth/signer_test.go` are now 3072 bits, to satisfy the security scan. The public API has no change from this.
+
 ## v0.18.1, 2026-12-11
 
 - Updated the Go toolchain to 1.26.12 in `go.mod` and `Dockerfile.dev`, which now pins the `golang:1.26.12-trixie` image. Go 1.26.11 had three `net/http` standard library vulnerabilities that `make sec` reported.

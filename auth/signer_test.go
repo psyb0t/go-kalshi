@@ -24,7 +24,7 @@ import (
 
 const (
 	testKeyID      = "a952bcbe-ec3b-4b5b-b8f9-11dae589608c"
-	testRSAKeyBits = 2048
+	testRSAKeyBits = 3072
 	balancePath    = "/trade-api/v2/portfolio/balance"
 	balanceURL     = "https://external-api.kalshi.com" + balancePath
 	timestampSlack = time.Minute
