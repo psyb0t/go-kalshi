@@ -1855,7 +1855,7 @@ type AssociatedEvent struct {
 
 // AttachedEventContractExitTrigger Prices are YES prices, like the order's `price`, so for an ask the stop loss is above the entry price and the take profit is below it.
 type AttachedEventContractExitTrigger struct {
-	// Slippage Execution allowance below the trigger price, shared by TP and SL. Use bps (0-9999) or whole cents (0-99). Zero allows no slippage. Omit on creation to save the backend default, or on edits to keep the existing setting.
+	// Slippage Sets both legs' allowance. Not sent with `stop_loss_slippage` or `take_profit_slippage`.
 	Slippage *EventContractExitSlippage `json:"slippage,omitempty"`
 
 	// StopLossPrice Fixed-point US dollar string. Most request fields accept 2-4 decimal places (e.g., "0.56", "0.5600"); responses emit up to 6. Valid quote intervals for a given market are constrained by that market's price level structure.
@@ -1863,10 +1863,16 @@ type AttachedEventContractExitTrigger struct {
 	// Example: 0.5600
 	StopLossPrice *FixedPointDollars `json:"stop_loss_price,omitempty"`
 
+	// StopLossSlippage The stop loss's allowance. Requires `stop_loss_price`.
+	StopLossSlippage *EventContractExitSlippage `json:"stop_loss_slippage,omitempty"`
+
 	// TakeProfitPrice Fixed-point US dollar string. Most request fields accept 2-4 decimal places (e.g., "0.56", "0.5600"); responses emit up to 6. Valid quote intervals for a given market are constrained by that market's price level structure.
 	//
 	// Example: 0.5600
 	TakeProfitPrice *FixedPointDollars `json:"take_profit_price,omitempty"`
+
+	// TakeProfitSlippage The take profit's allowance. Requires `take_profit_price`.
+	TakeProfitSlippage *EventContractExitSlippage `json:"take_profit_slippage,omitempty"`
 }
 
 // BatchCancelOrdersV2Request Example: {"orders":[{"exchange_index":0,"order_id":"3b23c1c7-f4ef-4f0d-8b9a-9e53c61f1a0d","subaccount":0},{"exchange_index":0,"order_id":"a6d6010d-6d5f-40a1-a7e7-5501386bb621","subaccount":0}]}
@@ -3044,7 +3050,7 @@ type ErrorResponse struct {
 	Message *string `json:"message,omitempty"`
 }
 
-// EventContractExitSlippage Execution allowance below the trigger price, shared by TP and SL. Use bps (0-9999) or whole cents (0-99). Zero allows no slippage. Omit on creation to save the backend default, or on edits to keep the existing setting.
+// EventContractExitSlippage A leg's execution allowance past its trigger price. Use bps (0-9999) or whole cents (0-99). Zero allows no slippage. Omitted, a leg the trigger already has keeps its setting, and a new leg takes Kalshi's default.
 type EventContractExitSlippage struct {
 	Unit  EventContractExitSlippageUnit `json:"unit"`
 	Value *int32                        `json:"value"`
@@ -3060,7 +3066,8 @@ type EventContractExitTrigger struct {
 	Kind        EventContractExitTriggerKind `json:"kind"`
 	Side        EventContractExitTriggerSide `json:"side"`
 
-	// Slippage Execution allowance below the trigger price, shared by TP and SL. Use bps (0-9999) or whole cents (0-99). Zero allows no slippage. Omit on creation to save the backend default, or on edits to keep the existing setting.
+	// Slippage The stop loss's allowance, or the take profit's when there is no stop loss. Use `stop_loss_slippage` and `take_profit_slippage`.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	Slippage     *EventContractExitSlippage     `json:"slippage,omitempty"`
 	Status       EventContractExitTriggerStatus `json:"status"`
 	StatusReason *string                        `json:"status_reason,omitempty"`
@@ -3068,17 +3075,23 @@ type EventContractExitTrigger struct {
 	// StopLossPrice Fixed-point US dollar string. Most request fields accept 2-4 decimal places (e.g., "0.56", "0.5600"); responses emit up to 6. Valid quote intervals for a given market are constrained by that market's price level structure.
 	//
 	// Example: 0.5600
-	StopLossPrice    *FixedPointDollars `json:"stop_loss_price,omitempty"`
-	SubaccountNumber int                `json:"subaccount_number"`
+	StopLossPrice *FixedPointDollars `json:"stop_loss_price,omitempty"`
+
+	// StopLossSlippage A leg's execution allowance past its trigger price. Use bps (0-9999) or whole cents (0-99). Zero allows no slippage. Omitted, a leg the trigger already has keeps its setting, and a new leg takes Kalshi's default.
+	StopLossSlippage *EventContractExitSlippage `json:"stop_loss_slippage,omitempty"`
+	SubaccountNumber int                        `json:"subaccount_number"`
 
 	// TakeProfitPrice Fixed-point US dollar string. Most request fields accept 2-4 decimal places (e.g., "0.56", "0.5600"); responses emit up to 6. Valid quote intervals for a given market are constrained by that market's price level structure.
 	//
 	// Example: 0.5600
-	TakeProfitPrice  *FixedPointDollars                    `json:"take_profit_price,omitempty"`
-	Ticker           string                                `json:"ticker"`
-	TriggeredLeg     *EventContractExitTriggerTriggeredLeg `json:"triggered_leg,omitempty"`
-	TriggeredOrderId *string                               `json:"triggered_order_id,omitempty"`
-	UpdatedTime      time.Time                             `json:"updated_time"`
+	TakeProfitPrice *FixedPointDollars `json:"take_profit_price,omitempty"`
+
+	// TakeProfitSlippage A leg's execution allowance past its trigger price. Use bps (0-9999) or whole cents (0-99). Zero allows no slippage. Omitted, a leg the trigger already has keeps its setting, and a new leg takes Kalshi's default.
+	TakeProfitSlippage *EventContractExitSlippage            `json:"take_profit_slippage,omitempty"`
+	Ticker             string                                `json:"ticker"`
+	TriggeredLeg       *EventContractExitTriggerTriggeredLeg `json:"triggered_leg,omitempty"`
+	TriggeredOrderId   *string                               `json:"triggered_order_id,omitempty"`
+	UpdatedTime        time.Time                             `json:"updated_time"`
 }
 
 // EventContractExitTriggerKind defines model for EventContractExitTrigger.Kind.
@@ -5732,7 +5745,7 @@ type SeriesFeeChange struct {
 type SetEventContractExitTriggerRequest struct {
 	Kind *SetEventContractExitTriggerRequestKind `json:"kind,omitempty"`
 
-	// Slippage Execution allowance below the trigger price, shared by TP and SL. Use bps (0-9999) or whole cents (0-99). Zero allows no slippage. Omit on creation to save the backend default, or on edits to keep the existing setting.
+	// Slippage Sets both legs' allowance. Not sent with `stop_loss_slippage` or `take_profit_slippage`.
 	Slippage *EventContractExitSlippage `json:"slippage,omitempty"`
 
 	// StopLossPrice Fixed-point US dollar string. Most request fields accept 2-4 decimal places (e.g., "0.56", "0.5600"); responses emit up to 6. Valid quote intervals for a given market are constrained by that market's price level structure.
@@ -5740,10 +5753,16 @@ type SetEventContractExitTriggerRequest struct {
 	// Example: 0.5600
 	StopLossPrice *FixedPointDollars `json:"stop_loss_price,omitempty"`
 
+	// StopLossSlippage The stop loss's allowance. Requires `stop_loss_price`.
+	StopLossSlippage *EventContractExitSlippage `json:"stop_loss_slippage,omitempty"`
+
 	// TakeProfitPrice Fixed-point US dollar string. Most request fields accept 2-4 decimal places (e.g., "0.56", "0.5600"); responses emit up to 6. Valid quote intervals for a given market are constrained by that market's price level structure.
 	//
 	// Example: 0.5600
 	TakeProfitPrice *FixedPointDollars `json:"take_profit_price,omitempty"`
+
+	// TakeProfitSlippage The take profit's allowance. Requires `take_profit_price`.
+	TakeProfitSlippage *EventContractExitSlippage `json:"take_profit_slippage,omitempty"`
 }
 
 // SetEventContractExitTriggerRequestKind defines model for SetEventContractExitTriggerRequest.Kind.

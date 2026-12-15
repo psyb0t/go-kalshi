@@ -2,6 +2,12 @@
 
 All notable changes per release. Versions follow [semver](https://semver.org).
 
+## v0.18.3, 2026-12-15
+
+- Adds per-leg exit slippage. `StopLossSlippage` and `TakeProfitSlippage` (both `*EventContractExitSlippage`) are added to `EventContractExitTrigger`, `AttachedEventContractExitTrigger` and `SetEventContractExitTriggerRequest`. `stop_loss_slippage` requires `stop_loss_price` and `take_profit_slippage` requires `take_profit_price`.
+- `Slippage` on `EventContractExitTrigger` is now marked deprecated. It holds the stop loss's allowance, or the take profit's when there is no stop loss. Use the per-leg fields instead.
+- Doc comments: `Slippage` on `AttachedEventContractExitTrigger` sets both legs and is not sent together with the per-leg fields. `EventContractExitSlippage` now describes a single leg's allowance past its trigger price. An omitted value keeps the existing setting, and a new leg takes Kalshi's default.
+
 ## v0.18.2, 2026-12-12
 
 - Adds the order group multipliers endpoints. `GET /portfolio/order_group_multipliers` is `GetOrderGroupMultipliers` and `PUT /portfolio/order_group_multipliers` is `UpdateOrderGroupMultiplier`, with `WithBody` and `WithResponse` variants on `Client`, `ClientWithResponses`, `ClientInterface` and `ClientWithResponsesInterface`.
