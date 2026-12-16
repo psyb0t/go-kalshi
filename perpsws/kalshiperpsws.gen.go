@@ -103,7 +103,10 @@ const CorporateActionsAddressTemplate = "corporate_actions"
 
 // MarketLifecycleV2AddressTemplate is the address of the MarketLifecycleV2 channel.
 //
-// Market deactivation and activation notifications.
+// Market deactivation, pre-open and activation notifications.
+//
+// The channel sends nothing when a market is finally settled. Drop a market's
+// `is_deactivated` and `is_pre_open` when `corporate_actions` sends its `final_settlement`.
 //
 // Requirements:
 // - no additional channel-level auth beyond the authenticated WebSocket connection
@@ -2074,8 +2077,12 @@ type MarginMarketLifecycleV2PayloadMsg struct {
 	// Unique market identifier
 	MarketTicker MarketTicker                               `json:"market_ticker"`
 	EventType    MarginMarketLifecycleV2PayloadMsgEventType `json:"event_type"`
-	// Whether trading on the market is paused, because it is halted or outside its trading hours.
+	// Whether trading on the market is paused, because it is halted, outside its trading hours, waiting for its first open or past its close time.
 	IsDeactivated bool `json:"is_deactivated"`
+	// Whether the market is in a pre-open session while it is halted, outside its trading hours or waiting for its first open, when non-crossing limit orders that can rest, with or without an expiration, can be placed, amended and canceled but nothing executes. `is_deactivated` is true throughout. False once the market's close time has passed.
+	IsPreOpen bool `json:"is_pre_open"`
+	// The pre-open session the market is in. Present while `is_pre_open` is true and omitted otherwise.
+	PreOpen *MarginMarketPreOpen `json:"pre_open,omitempty"`
 }
 
 // UnmarshalJSON decodes MarginMarketLifecycleV2PayloadMsg strictly. Required properties must be
@@ -2086,7 +2093,7 @@ func (v *MarginMarketLifecycleV2PayloadMsg) UnmarshalJSON(data []byte) error {
 		return err
 	}
 
-	if err := asyncapirt.RequireKeys("MarginMarketLifecycleV2PayloadMsg", members, "market_ticker", "event_type", "is_deactivated"); err != nil {
+	if err := asyncapirt.RequireKeys("MarginMarketLifecycleV2PayloadMsg", members, "market_ticker", "event_type", "is_deactivated", "is_pre_open"); err != nil {
 		return err
 	}
 
@@ -2106,6 +2113,11 @@ func (v *MarginMarketLifecycleV2PayloadMsg) UnmarshalJSON(data []byte) error {
 func (v MarginMarketLifecycleV2PayloadMsg) Validate() error {
 	if err := v.EventType.Validate(); err != nil {
 		return ctxerrors.Wrap(err, "event_type")
+	}
+	if v.PreOpen != nil {
+		if err := (*v.PreOpen).Validate(); err != nil {
+			return ctxerrors.Wrap(err, "pre_open")
+		}
 	}
 
 	return nil
@@ -2127,6 +2139,44 @@ func (v MarginMarketLifecycleV2PayloadMsgEventType) Validate() error {
 	}
 
 	return asyncapirt.Invalid("MarginMarketLifecycleV2PayloadMsgEventType", fmt.Sprintf("unknown value %v", v))
+}
+
+// The pre-open session the market is in. Present while `is_pre_open` is true and omitted otherwise.
+type MarginMarketPreOpen struct {
+	// Unix timestamp in milliseconds for the start of the session.
+	StartTsMs int64 `json:"start_ts_ms"`
+	// Unix timestamp in milliseconds for the scheduled end of the session.
+	EndTsMs int64 `json:"end_ts_ms"`
+}
+
+// UnmarshalJSON decodes MarginMarketPreOpen strictly. Required properties must be
+// present and the decoded value must pass Validate.
+func (v *MarginMarketPreOpen) UnmarshalJSON(data []byte) error {
+	members, err := asyncapirt.DecodeObject(data, "MarginMarketPreOpen")
+	if err != nil {
+		return err
+	}
+
+	if err := asyncapirt.RequireKeys("MarginMarketPreOpen", members, "start_ts_ms", "end_ts_ms"); err != nil {
+		return err
+	}
+
+	type plain MarginMarketPreOpen
+
+	var decoded plain
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return asyncapirt.DecodeError("MarginMarketPreOpen", err)
+	}
+
+	*v = MarginMarketPreOpen(decoded)
+
+	return v.Validate()
+}
+
+// Validate checks the constraints the schema declares for MarginMarketPreOpen.
+func (v MarginMarketPreOpen) Validate() error {
+
+	return nil
 }
 
 type MarginTickerPayload struct {
@@ -3265,7 +3315,7 @@ const (
 	// Payload: MarginCorporateActionsDeltaPayload.
 	// Content type: application/json.
 	MessageCorporateActionsDelta = "corporate_actions_delta"
-	// Market deactivated or activated
+	// Market deactivated, entered a pre-open session or activated
 	// Payload: MarginMarketLifecycleV2Payload.
 	// Content type: application/json.
 	MessageMarketLifecycleV2 = "market_lifecycle_v2"
@@ -3556,7 +3606,7 @@ type Handler interface {
 	// Payload: MarginCorporateActionsDeltaPayload.
 	// Content type: application/json.
 	HandleCorporateActionsDelta(ctx context.Context, payload MarginCorporateActionsDeltaPayload) error
-	// Market deactivated or activated
+	// Market deactivated, entered a pre-open session or activated
 	// Payload: MarginMarketLifecycleV2Payload.
 	// Content type: application/json.
 	HandleMarketLifecycleV2(ctx context.Context, payload MarginMarketLifecycleV2Payload) error

@@ -2,6 +2,13 @@
 
 All notable changes per release. Versions follow [semver](https://semver.org).
 
+## v0.18.4, 2026-12-16
+
+- Adds pre-open support to the perps market lifecycle channel. `MarginMarketLifecycleV2PayloadMsg` gains `IsPreOpen` (`bool`) and `PreOpen` (`*MarginMarketPreOpen`).
+- Adds the type `MarginMarketPreOpen` with `StartTsMs` and `EndTsMs`, both `int64` Unix millisecond timestamps for the start and scheduled end of the session. `PreOpen` is present only while `IsPreOpen` is true.
+- `MarginMarketLifecycleV2PayloadMsg.UnmarshalJSON` now requires `is_pre_open`, and `Validate` checks `PreOpen` when set.
+- Doc comments: `IsDeactivated` is also true while a market waits for its first open or is past its close time. The channel sends nothing on final settlement, so drop a market's `is_deactivated` and `is_pre_open` when `corporate_actions` sends its `final_settlement`.
+
 ## v0.18.3, 2026-12-15
 
 - Adds per-leg exit slippage. `StopLossSlippage` and `TakeProfitSlippage` (both `*EventContractExitSlippage`) are added to `EventContractExitTrigger`, `AttachedEventContractExitTrigger` and `SetEventContractExitTriggerRequest`. `stop_loss_slippage` requires `stop_loss_price` and `take_profit_slippage` requires `take_profit_price`.
