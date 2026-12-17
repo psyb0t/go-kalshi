@@ -2,6 +2,11 @@
 
 All notable changes per release. Versions follow [semver](https://semver.org).
 
+## v0.18.5, 2026-12-17
+
+- Regenerated the generated code (2 files changed, 4 insertions(+), 4 deletions(-)).
+- `AmendOrderV2Request.Price`: changed from *FixedPointDollars to string.
+
 ## v0.18.4, 2026-12-16
 
 - Adds pre-open support to the perps market lifecycle channel. `MarginMarketLifecycleV2PayloadMsg` gains `IsPreOpen` (`bool`) and `PreOpen` (`*MarginMarketPreOpen`).

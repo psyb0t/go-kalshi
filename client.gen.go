@@ -1726,11 +1726,11 @@ type AmendOrderV2Request struct {
 	// ExchangeIndex Exchange shard index. If omitted, auto-routes when ticker is provided; otherwise defaults to 0. Use -1 to require auto-routing by ticker.
 	ExchangeIndex *ExchangeIndex `json:"exchange_index,omitempty"`
 
-	// ExpirationTime New Unix expiration timestamp in seconds. Omit to preserve the current expiry, or use 0 to remove it (good-till-canceled). A nonzero expiry must be in the future. For an expiry-only amendment, omit the price and send the current total quantity to preserve queue position.
+	// ExpirationTime New Unix expiration timestamp in seconds. Omit to preserve the current expiry, or use 0 to remove it (good-till-canceled). A nonzero expiry must be in the future. To change only the expiry, send the current price and total quantity to preserve queue position.
 	ExpirationTime *int64 `json:"expiration_time,omitempty"`
 
-	// Price New limit price in fixed-point dollars. Omit to keep the resting price. Event markets reject an explicit "0.0000", which requests a price change.
-	Price *FixedPointDollars `json:"price,omitempty"`
+	// Price Limit price in fixed-point dollars. Send the current price to keep it. Event markets reject an explicit "0.0000", which requests a price change.
+	Price FixedPointDollars `json:"price"`
 
 	// Side Side of the book for an order or trade. For event markets, this refers to the YES leg only: `bid` means buy YES, `ask` means sell YES. (Selling YES is economically equivalent to buying NO at `1 - price`, but this endpoint quotes everything from the YES side.)
 	Side BookSide `json:"side" validate:"required,oneof=bid ask"`

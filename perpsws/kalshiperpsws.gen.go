@@ -2248,7 +2248,7 @@ func (v MarginTickerPayload) Validate() error {
 type MarginTickerPayloadMsg struct {
 	// Unique market identifier
 	MarketTicker MarketTicker `json:"market_ticker"`
-	// Last traded price in USD as a fixed-point decimal string (4 decimals).
+	// Last traded price in USD as a fixed-point decimal string (4 decimals). Spread-leg executions do not update this price.
 	Price string `json:"price"`
 	// USD price as a fixed-point decimal string (4 decimals).
 	Bid string `json:"bid"`
