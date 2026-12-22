@@ -37,7 +37,7 @@ const (
 // **One subscription per channel:** a connection holds at most one subscription to each channel. A `subscribe` naming a channel
 // you are already subscribed to does not create a second subscription or return `subscribed`. It is applied to the existing `sid`:
 // on channels with a market filter it adds the listed markets and returns `ok`, or returns an `error`. An empty filter means all
-// markets, so on a `trade`, `fill`, `market_positions` or `user_orders` subscription created without a market filter the listed markets
+// markets, so on a `trade`, `fill`, `market_positions`, or `user_orders` subscription created without a market filter the listed markets
 // become its filter and it stops receiving the others. A `ticker` subscription created without a market filter cannot be narrowed
 // this way: the repeated `subscribe`, like `update_subscription`, returns error code 13, so `unsubscribe`, wait for `unsubscribed`, then `subscribe` again
 // naming the markets. `orderbook_delta` always has a market filter. To change other parameters, `unsubscribe`, wait for `unsubscribed`, then `subscribe` again.
@@ -70,7 +70,7 @@ const ControlFramesAddressTemplate = "/"
 //   - Use `market_ticker` (string) for a single market
 //   - Use `market_tickers` (array of strings) for multiple markets
 //   - A first `subscribe` without a market returns error code 2. On an existing subscription, a repeated `subscribe` checks `update_interval_ms` before the market: an invalid value returns error code 29 and a valid value that differs from the existing interval returns error code 11, whether or not a market is named. A repeated `subscribe` with the existing interval, or an `update_subscription`, without a market returns error code 14. These channel rules apply to commands that pass command validation; a command that fails validation returns that validation error instead (see the error code table)
-//   - `market_id`/`market_ids` are not supported for this channel and never select a market. A first `subscribe` that gives only `market_id`/`market_ids` is acknowledged with `subscribed` but receives no snapshots or deltas. On an existing subscription, a `subscribe`, `add_markets` or `delete_markets` that gives only IDs returns `ok` and changes nothing, so the markets already subscribed keep streaming; `get_snapshot` with only IDs returns error code 14
+//   - `market_id`/`market_ids` are not supported for this channel and never select a market. A first `subscribe` that gives only `market_id`/`market_ids` is acknowledged with `subscribed` but receives no snapshots or deltas. On an existing subscription, a `subscribe`, `add_markets`, or `delete_markets` that gives only IDs returns `ok` and changes nothing, so the markets already subscribed keep streaming; `get_snapshot` with only IDs returns error code 14
 //
 // - Sends `orderbook_snapshot` first, then incremental `orderbook_delta` updates
 // - Supports `update_subscription` with `add_markets` / `delete_markets` / `get_snapshot` actions
@@ -92,7 +92,7 @@ const ControlFramesAddressTemplate = "/"
 // **Conflated updates (opt-in):**
 // - Set `update_interval_ms` to `100` or `1000` on the initial `subscribe` to receive conflated updates instead of one `orderbook_delta` per change. Omit it or set it to `0` for real-time updates, the default
 // - Each window produces one `orderbook_delta` per changed price level, carrying the net held change at that level. Levels whose held changes cancel out are skipped. Apply every delta in sequence to account for those changes exactly
-// - Each window's flush is scheduled one interval after that window's first held change; processing and transport latency are additional. `clock`, `ts` and `ts_ms` are those of the latest change included in each delta
+// - Each window's flush is scheduled one interval after that window's first held change; processing and transport latency are additional. `clock`, `ts`, and `ts_ms` are those of the latest change included in each delta
 // - A conflated delta's `clock` describes that price level's latest included change, not the completeness of the whole book. Clocks can decrease between messages, including when an immediate own-order update overtakes a held public update. Do not discard a delta because its clock is lower than a previously received clock
 // - Updates to your own orders bypass the interval, with the usual `client_order_id` and `subaccount` annotations when available. For a subaccount-restricted key, this applies only to orders within that restriction. Changes to other participants' orders, including liquidity your trades consume, are held like other public changes
 // - Snapshots bypass the interval and replace any unsent held changes for their market. Always replace your local book with a received snapshot before applying subsequent deltas for that market
@@ -197,7 +197,7 @@ const MultivariateMarketLifecycleAddressTemplate = "multivariate_market_lifecycl
 
 // CoverMarketLifecycleAddressTemplate is the address of the CoverMarketLifecycle channel.
 //
-// Cover market state changes and event creation notifications. Cover markets, such as the weather and concert cover markets, are created when a user requests them, and their tickers start with `KXRFQ`. `market_lifecycle_v2` leaves them out. A `created` message carries the market's schedule, exchange index and price level structure but no `additional_metadata`; read the market's title, rules and strike from `GET /markets/{ticker}`.
+// Cover market state changes and event creation notifications. Cover markets, such as the weather and concert cover markets, are created when a user requests them, and their tickers start with `KXRFQ`. `market_lifecycle_v2` leaves them out. A `created` message carries the market's schedule, exchange index, and price level structure but no `additional_metadata`; read the market's title, rules, and strike from `GET /markets/{ticker}`.
 //
 // **Requirements:**
 // - No additional channel-level authentication beyond the authenticated WebSocket connection
@@ -435,7 +435,7 @@ const CfbenchmarksValue5hzAddressTemplate = "cfbenchmarks_value_5hz"
 //
 // ## Underlying tickers
 //
-// The reference table below lists supported underlyings: spot metals, metal, commodity and agriculture indices, an equity index, FX pairs, and Treasury yields. Index descriptions note Pyth's publishing schedule (24/7, 24/5, or 23/5); spot metals, agriculture indices, FX pairs, and Treasury yields follow their market sessions. Agriculture indices marked `/USc` are quoted in US cents.
+// The reference table below lists supported underlyings: spot metals, metal, commodity, and agriculture indices, an equity index, FX pairs, and Treasury yields. Index descriptions note Pyth's publishing schedule (24/7, 24/5, or 23/5); spot metals, agriculture indices, FX pairs, and Treasury yields follow their market sessions. Agriculture indices marked `/USc` are quoted in US cents.
 //
 // | Pyth feed ID | Pyth symbol                     | Description                                             |
 // |--------------|---------------------------------|---------------------------------------------------------|
@@ -2552,7 +2552,7 @@ type ErrorResponsePayloadMsg struct {
 	// - 26: Subscription market limit exceeded - Adding markets would take an orderbook_delta subscription over 500,000 markets. No markets are added to that subscription
 	// - 27: Too many requests - subscribe / add_markets commands for an orderbook_delta subscription were sent too fast. No markets are added to that subscription; wait briefly and send its markets again
 	// - 28: Underlying tickers required - Missing underlying_tickers for subscribe_underlyings/unsubscribe_underlyings on pyth_value
-	// - 29: update_interval_ms must be 0, 100 or 1000 - Invalid update_interval_ms on orderbook_delta
+	// - 29: update_interval_ms must be 0, 100, or 1000 - Invalid update_interval_ms on orderbook_delta
 	//
 	// Codes 6, 16, and 17 are retired. The service no longer emits
 	// them and their numbers stay reserved.
@@ -2624,7 +2624,7 @@ func (v ErrorResponsePayloadMsg) Validate() error {
 // - 26: Subscription market limit exceeded - Adding markets would take an orderbook_delta subscription over 500,000 markets. No markets are added to that subscription
 // - 27: Too many requests - subscribe / add_markets commands for an orderbook_delta subscription were sent too fast. No markets are added to that subscription; wait briefly and send its markets again
 // - 28: Underlying tickers required - Missing underlying_tickers for subscribe_underlyings/unsubscribe_underlyings on pyth_value
-// - 29: update_interval_ms must be 0, 100 or 1000 - Invalid update_interval_ms on orderbook_delta
+// - 29: update_interval_ms must be 0, 100, or 1000 - Invalid update_interval_ms on orderbook_delta
 //
 // Codes 6, 16, and 17 are retired. The service no longer emits
 // them and their numbers stay reserved.

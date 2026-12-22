@@ -2,6 +2,12 @@
 
 All notable changes per release. Versions follow [semver](https://semver.org).
 
+## v0.18.6, 2026-12-22
+
+- Doc comments only. The regenerated spec text adds a serial comma before "and" or "or" in lists, for example on `ApiKey.FcmSubtraderId`, `CreateApiKeyRequest.FcmSubtraderId`, `ConcertMarket` and the concert cancellation market request and response types, and on the REST client endpoint docs in `client.gen.go`.
+- The same comma edits apply to doc comments in the `ws` and `perpsws` generated files.
+- The public API has no changes.
+
 ## v0.18.5, 2026-12-17
 
 - Regenerated the generated code (2 files changed, 4 insertions(+), 4 deletions(-)).

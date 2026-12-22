@@ -1775,7 +1775,7 @@ type ApiKey struct {
 	// ApiKeyId Unique identifier for the API key
 	ApiKeyId string `json:"api_key_id"`
 
-	// FcmSubtraderId If set, the API key is bound to this single FCM subtrader ({fcm_user_id}_{suffix}) and is usable only as that institution's trading credential - FIX sessions and subtrader-scoped margin WebSocket sessions. On REST it can only read its own subtrader's data through `GET /fcm/orders`, `GET /fcm/positions`, `GET /fcm/subtraders/event_contract_daily_cap` and the Perps `GET /margin/fcm/subtraders/risk_controls`; every other authenticated endpoint is denied. Absent/null means the key carries no subtrader binding.
+	// FcmSubtraderId If set, the API key is bound to this single FCM subtrader ({fcm_user_id}_{suffix}) and is usable only as that institution's trading credential - FIX sessions and subtrader-scoped margin WebSocket sessions. On REST it can only read its own subtrader's data through `GET /fcm/orders`, `GET /fcm/positions`, `GET /fcm/subtraders/event_contract_daily_cap`, and the Perps `GET /margin/fcm/subtraders/risk_controls`; every other authenticated endpoint is denied. Absent/null means the key carries no subtrader binding.
 	FcmSubtraderId *string `json:"fcm_subtrader_id,omitempty"`
 
 	// KeyType Signing algorithm of this key, derived from its stored public key. Present for RSA and Ed25519 keys, including existing keys. Omitted when the algorithm is unknown.
@@ -2168,7 +2168,7 @@ type Concert struct {
 //     of the scheduled start, is not a postponement, even when it falls
 //     on the next calendar day (11:30 PM moved to 12:30 AM). A
 //     cancellation alone doesn't count: a show that is canceled and not
-//     postponed resolves to No, and one that is canceled, reinstated and
+//     postponed resolves to No, and one that is canceled, reinstated, and
 //     then postponed was postponed.
 //   - `cancelled`: Yes when the show is canceled, including after a
 //     postponement.
@@ -2186,7 +2186,7 @@ type ConcertMarket struct {
 	//   of the scheduled start, is not a postponement, even when it falls
 	//   on the next calendar day (11:30 PM moved to 12:30 AM). A
 	//   cancellation alone doesn't count: a show that is canceled and not
-	//   postponed resolves to No, and one that is canceled, reinstated and
+	//   postponed resolves to No, and one that is canceled, reinstated, and
 	//   then postponed was postponed.
 	// - `cancelled`: Yes when the show is canceled, including after a
 	//   postponement.
@@ -2224,7 +2224,7 @@ type ConcertMetro struct {
 
 // CreateApiKeyRequest defines model for CreateApiKeyRequest.
 type CreateApiKeyRequest struct {
-	// FcmSubtraderId FCM members only. If set, binds the API key to a single FCM subtrader that you own, spelled {your_user_id}_{suffix} with a suffix of 1-16 case-sensitive ASCII alphanumeric characters. The subtrader must already exist. A bound key is the institution's trading credential for that subtrader - FIX order-entry and market-data sessions, plus margin WebSocket sessions scoped to the subtrader's own data. On REST it can only read its own subtrader's data through `GET /fcm/orders`, `GET /fcm/positions`, `GET /fcm/subtraders/event_contract_daily_cap` and the Perps `GET /margin/fcm/subtraders/risk_controls`; every other authenticated endpoint, including key management, is denied. Mutually exclusive with subaccount.
+	// FcmSubtraderId FCM members only. If set, binds the API key to a single FCM subtrader that you own, spelled {your_user_id}_{suffix} with a suffix of 1-16 case-sensitive ASCII alphanumeric characters. The subtrader must already exist. A bound key is the institution's trading credential for that subtrader - FIX order-entry and market-data sessions, plus margin WebSocket sessions scoped to the subtrader's own data. On REST it can only read its own subtrader's data through `GET /fcm/orders`, `GET /fcm/positions`, `GET /fcm/subtraders/event_contract_daily_cap`, and the Perps `GET /margin/fcm/subtraders/risk_controls`; every other authenticated endpoint, including key management, is denied. Mutually exclusive with subaccount.
 	FcmSubtraderId *string `json:"fcm_subtrader_id,omitempty"`
 
 	// Name Name for the API key. This helps identify the key's purpose
@@ -2260,7 +2260,7 @@ type CreateConcertCancellationMarketRequest struct {
 	//   of the scheduled start, is not a postponement, even when it falls
 	//   on the next calendar day (11:30 PM moved to 12:30 AM). A
 	//   cancellation alone doesn't count: a show that is canceled and not
-	//   postponed resolves to No, and one that is canceled, reinstated and
+	//   postponed resolves to No, and one that is canceled, reinstated, and
 	//   then postponed was postponed.
 	// - `cancelled`: Yes when the show is canceled, including after a
 	//   postponement.
@@ -2289,7 +2289,7 @@ type CreateConcertCancellationMarketResponse struct {
 	//   of the scheduled start, is not a postponement, even when it falls
 	//   on the next calendar day (11:30 PM moved to 12:30 AM). A
 	//   cancellation alone doesn't count: a show that is canceled and not
-	//   postponed resolves to No, and one that is canceled, reinstated and
+	//   postponed resolves to No, and one that is canceled, reinstated, and
 	//   then postponed was postponed.
 	// - `cancelled`: Yes when the show is canceled, including after a
 	//   postponement.
@@ -2836,7 +2836,7 @@ type CreateWeatherPointMarketRequest struct {
 	// `cap_value` inclusive.
 	StrikeType CreateWeatherPointMarketRequestStrikeType `json:"strike_type" validate:"required,oneof=greater less between"`
 
-	// Timezone IANA time zone that `date`, `end_date` and the hours are read in. It only says which span of time they mean, and needn't be the location's; the market's title and rules are written in the location's own time zone, whatever is sent here. The window must start and end on whole UTC hours, so zones offset by a fraction of an hour are refused.
+	// Timezone IANA time zone that `date`, `end_date`, and the hours are read in. It only says which span of time they mean, and needn't be the location's; the market's title and rules are written in the location's own time zone, whatever is sent here. The window must start and end on whole UTC hours, so zones offset by a fraction of an hour are refused.
 	//
 	// Example: America/New_York
 	Timezone string `json:"timezone" validate:"required"`
@@ -3578,7 +3578,7 @@ type ForecastPercentilesPoint struct {
 
 // GenerateApiKeyRequest defines model for GenerateApiKeyRequest.
 type GenerateApiKeyRequest struct {
-	// FcmSubtraderId FCM members only. If set, binds the API key to a single FCM subtrader that you own, spelled {your_user_id}_{suffix} with a suffix of 1-16 case-sensitive ASCII alphanumeric characters. The subtrader must already exist. A bound key is the institution's trading credential for that subtrader - FIX order-entry and market-data sessions, plus margin WebSocket sessions scoped to the subtrader's own data. On REST it can only read its own subtrader's data through `GET /fcm/orders`, `GET /fcm/positions`, `GET /fcm/subtraders/event_contract_daily_cap` and the Perps `GET /margin/fcm/subtraders/risk_controls`; every other authenticated endpoint, including key management, is denied. Mutually exclusive with subaccount.
+	// FcmSubtraderId FCM members only. If set, binds the API key to a single FCM subtrader that you own, spelled {your_user_id}_{suffix} with a suffix of 1-16 case-sensitive ASCII alphanumeric characters. The subtrader must already exist. A bound key is the institution's trading credential for that subtrader - FIX order-entry and market-data sessions, plus margin WebSocket sessions scoped to the subtrader's own data. On REST it can only read its own subtrader's data through `GET /fcm/orders`, `GET /fcm/positions`, `GET /fcm/subtraders/event_contract_daily_cap`, and the Perps `GET /margin/fcm/subtraders/risk_controls`; every other authenticated endpoint, including key management, is denied. Mutually exclusive with subaccount.
 	FcmSubtraderId *string `json:"fcm_subtrader_id,omitempty"`
 
 	// KeyType Signature algorithm of an API key pair. `rsa` - 2048-bit RSA; requests are signed with RSA-PSS SHA-256. `ed25519` - Ed25519 (RFC 8032) signatures over the same pre-sign text, with lower client-side signing cost. Defaults to `rsa` when omitted from a generate request, for compatibility with existing clients.
@@ -4409,7 +4409,7 @@ type IncentiveSchedule struct {
 	// SeriesTitle The series' title
 	SeriesTitle string `json:"series_title"`
 
-	// Source The job that publishes the schedule. With the series, event and type, it identifies the schedule.
+	// Source The job that publishes the schedule. With the series, event, and type, it identifies the schedule.
 	Source string `json:"source"`
 
 	// TargetSizeFp Fixed-point contract count string (2 decimals, e.g., "10.00"; referred to as "fp" in field names). Requests accept 0-2 decimal places (e.g., "10", "10.0", "10.00"); responses always emit 2 decimals. Fractional contract values (e.g., "2.50") are supported; the minimum granularity is 0.01 contracts.
@@ -6450,7 +6450,7 @@ type GetBlockTradeProposalsParams struct {
 	// Limit Parameter to specify the number of results per page. Defaults to 100.
 	Limit *int32 `form:"limit,omitempty" json:"limit,omitempty"`
 
-	// Status Filter block trade proposals by status: pending, executed, cancelled or rejected
+	// Status Filter block trade proposals by status: pending, executed, cancelled, or rejected
 	Status *string `form:"status,omitempty" json:"status,omitempty"`
 }
 
@@ -6468,7 +6468,7 @@ type GetQuotesParams struct {
 	// Limit Parameter to specify the number of results per page. Defaults to 500.
 	Limit *int32 `form:"limit,omitempty" json:"limit,omitempty"`
 
-	// Status Filter quotes by status: open, accepted, confirmed, executed or cancelled
+	// Status Filter quotes by status: open, accepted, confirmed, executed, or cancelled
 	Status string `form:"status,omitempty" json:"status,omitempty"`
 
 	// QuoteCreatorUserId Filter quotes by quote creator user ID
@@ -6632,7 +6632,7 @@ type GetMultivariateEventsParams struct {
 
 // GetEventParams defines parameters for GetEvent.
 type GetEventParams struct {
-	// ExcludeMarkets Return event metadata without loading child markets. Use GET /markets with event_ticker, limit and cursor for bounded market pages. Cannot be combined with with_nested_markets=true.
+	// ExcludeMarkets Return event metadata without loading child markets. Use GET /markets with event_ticker, limit, and cursor for bounded market pages. Cannot be combined with with_nested_markets=true.
 	ExcludeMarkets *bool `form:"exclude_markets,omitempty" json:"exclude_markets,omitempty"`
 
 	// WithNestedMarkets If true, markets are included within the event object. If false (default), markets are returned as a separate top-level field in the response. Historical markets settled before the historical cutoff will not be included.
@@ -7811,7 +7811,7 @@ type ClientInterface interface {
 
 	// AcceptBlockTradeProposalWithBody Accept Block Trade Proposal
 	//
-	//  Endpoint for accepting a block trade proposal. The caller accepts as whichever side it is named on, and may book that side onto any of its own subaccounts, including one the proposal did not name. Without a subaccount, the side keeps the one the proposal named. A side that has already accepted may accept again to move to another subaccount until the trade executes. The trade executes once both sides have accepted. A proposal that is no longer pending returns 409, and a pending proposal past its expiration returns 400 with code `expired`.
+	//  Endpoint for accepting a block trade proposal. The caller accepts as whichever side it is named on, and may book that side onto any of its own subaccounts, including one the proposal did not name. Without a subaccount, the side keeps the one the proposal named. A side that has already accepted may accept again to move to another subaccount until the trade executes. The trade executes once both sides have accepted. A proposal that is no longer pending returns 409, and a pending proposal past its expiration returns 400 with code `expired`. Before the trade executes, accepting or moving to another subaccount may return 400 with code `insufficient_balance`. A refused move leaves the previous acceptance in effect. Accepting reserves no funds, and execution checks both sides.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -7820,7 +7820,7 @@ type ClientInterface interface {
 
 	// AcceptBlockTradeProposal Accept Block Trade Proposal
 	//
-	//  Endpoint for accepting a block trade proposal. The caller accepts as whichever side it is named on, and may book that side onto any of its own subaccounts, including one the proposal did not name. Without a subaccount, the side keeps the one the proposal named. A side that has already accepted may accept again to move to another subaccount until the trade executes. The trade executes once both sides have accepted. A proposal that is no longer pending returns 409, and a pending proposal past its expiration returns 400 with code `expired`.
+	//  Endpoint for accepting a block trade proposal. The caller accepts as whichever side it is named on, and may book that side onto any of its own subaccounts, including one the proposal did not name. Without a subaccount, the side keeps the one the proposal named. A side that has already accepted may accept again to move to another subaccount until the trade executes. The trade executes once both sides have accepted. A proposal that is no longer pending returns 409, and a pending proposal past its expiration returns 400 with code `expired`. Before the trade executes, accepting or moving to another subaccount may return 400 with code `insufficient_balance`. A refused move leaves the previous acceptance in effect. Accepting reserves no funds, and execution checks both sides.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -7849,13 +7849,13 @@ type ClientInterface interface {
 	//
 	// **Ordering.** Without `rfq_id`, quotes are listed most recently updated first, and the cursor continues in that order. With `rfq_id`, which requires an RFQ UUID, quotes are sorted on the RFQ's main side (`no` for a target-cost RFQ, `yes` otherwise): the best price first, then the earliest place in line at that price. That order holds within one response only. The cursor still continues by last-updated time rather than by price, so a following page can repeat quotes already returned and leave others out.
 	//
-	// **Complete ranked list.** Only a request sent with `rfq_id` and without a cursor, whose response returns no cursor, holds a complete ranked list, and it is complete for you and the filters you sent: the quotes visible to you that match the request's ownership, status and time filters, which need not be every quote on the RFQ.
+	// **Complete ranked list.** Only a request sent with `rfq_id` and without a cursor, whose response returns no cursor, holds a complete ranked list, and it is complete for you and the filters you sent: the quotes visible to you that match the request's ownership, status, and time filters, which need not be every quote on the RFQ.
 	//
 	// - A maker sending `user_filter=self` on another user's RFQ receives only its own quotes.
 	// - An open single quote on a child RFQ of a batch is listed for its maker but withheld from the batch's requester.
 	// - Pass the RFQ ID exactly as it was returned to you. Another spelling of the same UUID, such as a different letter case, passes validation but can leave open quotes out.
 	//
-	// When that first response does return a cursor, do not follow it. Either repeat the request without a cursor and with a larger `limit`, or omit `rfq_id`, keep the same ownership, status and time filters, page through, and match quotes on their `rfq_id` field. Pass pagination cursors back unchanged.
+	// When that first response does return a cursor, do not follow it. Either repeat the request without a cursor and with a larger `limit`, or omit `rfq_id`, keep the same ownership, status, and time filters, page through, and match quotes on their `rfq_id` field. Pass pagination cursors back unchanged.
 	//
 	// Corresponds with GET /communications/quotes (the `GetQuotes` operationId).
 	GetQuotes(ctx context.Context, params *GetQuotesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -8159,7 +8159,7 @@ type ClientInterface interface {
 	// Returns the cover market on whether a concert is called off,
 	// creating it if it doesn't exist yet. A market is defined by the show
 	// (`jambase_event_id`), the date it is scheduled for and the `cover`:
-	// `postponed`, `cancelled` or `either`. The same request always returns
+	// `postponed`, `cancelled`, or `either`. The same request always returns
 	// the same market, so call this before sending an RFQ for a market you
 	// haven't seen. `created` tells you whether the market is new.
 	//
@@ -8211,7 +8211,7 @@ type ClientInterface interface {
 	// Returns the cover market on whether a concert is called off,
 	// creating it if it doesn't exist yet. A market is defined by the show
 	// (`jambase_event_id`), the date it is scheduled for and the `cover`:
-	// `postponed`, `cancelled` or `either`. The same request always returns
+	// `postponed`, `cancelled`, or `either`. The same request always returns
 	// the same market, so call this before sending an RFQ for a market you
 	// haven't seen. `created` tells you whether the market is new.
 	//
@@ -8309,7 +8309,7 @@ type ClientInterface interface {
 
 	// GetDlpPrograms Get DLP Programs
 	//
-	//  The public listing of the Designated Liquidity Provider (DLP) program, the one behind the DLP Rewards page: the programs taking bids, with their incentive period, the number of DLPs sought and when bidding closes; and the programs whose DLPs are selected and whose incentive period has not ended, with how many were selected. It carries no rates, makers or quoting requirements. It lists every program, in every category: the DLP Rewards page also leaves out the categories a visitor's website restriction blocks, and this endpoint does not, as `GET /incentive_programs` does not.
+	//  The public listing of the Designated Liquidity Provider (DLP) program, the one behind the DLP Rewards page: the programs taking bids, with their incentive period, the number of DLPs sought and when bidding closes; and the programs whose DLPs are selected and whose incentive period has not ended, with how many were selected. It carries no rates, makers, or quoting requirements. It lists every program, in every category: the DLP Rewards page also leaves out the categories a visitor's website restriction blocks, and this endpoint does not, as `GET /incentive_programs` does not.
 	//
 	// Corresponds with GET /dlp_programs (the `GetDlpPrograms` operationId).
 	GetDlpPrograms(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -8366,7 +8366,7 @@ type ClientInterface interface {
 	//
 	// Endpoint for getting the exchange status.
 	//
-	// The top-level fields describe the default exchange index (0). Read the flags only from a 200 response. When the status of the default index cannot be read, the response is a 500, 503 or 504; its body can be an `ExchangeStatus` with `exchange_active` and `trading_active` set to `false`, or an error object, and in neither case does it mean the exchange is paused.
+	// The top-level fields describe the default exchange index (0). Read the flags only from a 200 response. When the status of the default index cannot be read, the response is a 500, 503, or 504; its body can be an `ExchangeStatus` with `exchange_active` and `trading_active` set to `false`, or an error object, and in neither case does it mean the exchange is paused.
 	//
 	// In `exchange_index_statuses` on a 200 response, an index other than 0 whose status request failed or timed out is reported with all of its flags `false`. Read the status again before treating a single `false` reading for one index as a pause.
 	//
@@ -8629,7 +8629,7 @@ type ClientInterface interface {
 	// Returns the cover market on whether a flight is canceled or
 	// delayed, creating it if it doesn't exist yet. A market is defined by
 	// the flight (`carrier`, `flight_number`, `departure_airport`,
-	// `arrival_airport` and `scheduled_date`), the `cover` (`cancelled`,
+	// `arrival_airport`, and `scheduled_date`), the `cover` (`cancelled`,
 	// `delayed` or `either`) and, for `delayed` and `either`, the
 	// `delay_basis` and `delay_minutes`. The same request always returns the
 	// same market, so call this before sending an RFQ for a market you
@@ -8681,7 +8681,7 @@ type ClientInterface interface {
 	// Returns the cover market on whether a flight is canceled or
 	// delayed, creating it if it doesn't exist yet. A market is defined by
 	// the flight (`carrier`, `flight_number`, `departure_airport`,
-	// `arrival_airport` and `scheduled_date`), the `cover` (`cancelled`,
+	// `arrival_airport`, and `scheduled_date`), the `cover` (`cancelled`,
 	// `delayed` or `either`) and, for `delayed` and `either`, the
 	// `delay_basis` and `delay_minutes`. The same request always returns the
 	// same market, so call this before sending an RFQ for a market you
@@ -8951,7 +8951,7 @@ type ClientInterface interface {
 
 	// GetMarket Get Market
 	//
-	//  Endpoint for getting data about a specific market by its ticker. A market represents a specific binary outcome within an event that users can trade on (e.g., "Will candidate X win?"). Markets have yes/no positions, current prices, volume, and settlement rules. The response is cached for a short time, so prices, sizes and `status` can lag the exchange by a few seconds; use the WebSocket API when you need current state.
+	//  Endpoint for getting data about a specific market by its ticker. A market represents a specific binary outcome within an event that users can trade on (e.g., "Will candidate X win?"). Markets have yes/no positions, current prices, volume, and settlement rules. The response is cached for a short time, so prices, sizes, and `status` can lag the exchange by a few seconds; use the WebSocket API when you need current state.
 	//
 	// Corresponds with GET /markets/{ticker} (the `GetMarket` operationId).
 	GetMarket(ctx context.Context, ticker TickerPath, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -8993,7 +8993,7 @@ type ClientInterface interface {
 
 	// CreateMarketInMultivariateEventCollectionWithBody Create Market In Multivariate Event Collection
 	//
-	// Endpoint for creating an individual market in a multivariate event collection. This endpoint must be hit at least once before a combo market can be quoted or traded. If the same legs were created before, it returns the existing market, which does not count toward the limit; the legs are still validated again, so a selection that worked before can later be rejected. On the production API, the standard limit is 5000 new markets per user per rolling 7 days, counted both across all collections and within each collection; over either limit the endpoint returns 429 `too_many_requests` until earlier creations pass the 7-day mark. Ordinary request-rate limiting returns the same status and code. A leg selection that cannot be combined returns 400 with `code` `conflicting_leg_outcomes`, `duplicated_legs` or `invalid_market_combination`.
+	// Endpoint for creating an individual market in a multivariate event collection. This endpoint must be hit at least once before a combo market can be quoted or traded. If the same legs were created before, it returns the existing market, which does not count toward the limit; the legs are still validated again, so a selection that worked before can later be rejected. On the production API, the standard limit is 5000 new markets per user per rolling 7 days, counted both across all collections and within each collection; over either limit the endpoint returns 429 `too_many_requests` until earlier creations pass the 7-day mark. Ordinary request-rate limiting returns the same status and code. A leg selection that cannot be combined returns 400 with `code` `conflicting_leg_outcomes`, `duplicated_legs`, or `invalid_market_combination`.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -9002,7 +9002,7 @@ type ClientInterface interface {
 
 	// CreateMarketInMultivariateEventCollection Create Market In Multivariate Event Collection
 	//
-	// Endpoint for creating an individual market in a multivariate event collection. This endpoint must be hit at least once before a combo market can be quoted or traded. If the same legs were created before, it returns the existing market, which does not count toward the limit; the legs are still validated again, so a selection that worked before can later be rejected. On the production API, the standard limit is 5000 new markets per user per rolling 7 days, counted both across all collections and within each collection; over either limit the endpoint returns 429 `too_many_requests` until earlier creations pass the 7-day mark. Ordinary request-rate limiting returns the same status and code. A leg selection that cannot be combined returns 400 with `code` `conflicting_leg_outcomes`, `duplicated_legs` or `invalid_market_combination`.
+	// Endpoint for creating an individual market in a multivariate event collection. This endpoint must be hit at least once before a combo market can be quoted or traded. If the same legs were created before, it returns the existing market, which does not count toward the limit; the legs are still validated again, so a selection that worked before can later be rejected. On the production API, the standard limit is 5000 new markets per user per rolling 7 days, counted both across all collections and within each collection; over either limit the endpoint returns 429 `too_many_requests` until earlier creations pass the 7-day mark. Ordinary request-rate limiting returns the same status and code. A leg selection that cannot be combined returns 400 with `code` `conflicting_leg_outcomes`, `duplicated_legs`, or `invalid_market_combination`.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -9044,7 +9044,7 @@ type ClientInterface interface {
 
 	// CreateOrderV2WithBody Create Order (V2)
 	//
-	// Endpoint for submitting event-market orders using the V2 request/response shape (single-book `bid`/`ask` side and fixed-point dollar prices). The legacy `/portfolio/orders` write endpoints (create, cancel, amend, decrease and their batch forms) have been removed and now return `410 Gone` with code `deprecated_v1_order_endpoint`; use this path instead. A `201` means the order was accepted, not that it is resting: check `remaining_count`. See [Order Errors](/getting_started/order_errors) for the error codes this endpoint returns.
+	// Endpoint for submitting event-market orders using the V2 request/response shape (single-book `bid`/`ask` side and fixed-point dollar prices). The legacy `/portfolio/orders` write endpoints (create, cancel, amend, decrease, and their batch forms) have been removed and now return `410 Gone` with code `deprecated_v1_order_endpoint`; use this path instead. A `201` means the order was accepted, not that it is resting: check `remaining_count`. See [Order Errors](/getting_started/order_errors) for the error codes this endpoint returns.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -9053,7 +9053,7 @@ type ClientInterface interface {
 
 	// CreateOrderV2 Create Order (V2)
 	//
-	// Endpoint for submitting event-market orders using the V2 request/response shape (single-book `bid`/`ask` side and fixed-point dollar prices). The legacy `/portfolio/orders` write endpoints (create, cancel, amend, decrease and their batch forms) have been removed and now return `410 Gone` with code `deprecated_v1_order_endpoint`; use this path instead. A `201` means the order was accepted, not that it is resting: check `remaining_count`. See [Order Errors](/getting_started/order_errors) for the error codes this endpoint returns.
+	// Endpoint for submitting event-market orders using the V2 request/response shape (single-book `bid`/`ask` side and fixed-point dollar prices). The legacy `/portfolio/orders` write endpoints (create, cancel, amend, decrease, and their batch forms) have been removed and now return `410 Gone` with code `deprecated_v1_order_endpoint`; use this path instead. A `201` means the order was accepted, not that it is resting: check `remaining_count`. See [Order Errors](/getting_started/order_errors) for the error codes this endpoint returns.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -9354,7 +9354,7 @@ type ClientInterface interface {
 
 	// GetOrder Get Order
 	//
-	//  Endpoint for getting a single order. Order reads are updated asynchronously after the matching engine processes a write, so an order created, amended or cancelled moments ago can briefly return `404 not_found` or its previous state. The response of the write itself is the only immediate result; the `user_orders` WebSocket channel is also asynchronous and is the stream to wait on for updates.
+	//  Endpoint for getting a single order. Order reads are updated asynchronously after the matching engine processes a write, so an order created, amended, or cancelled moments ago can briefly return `404 not_found` or its previous state. The response of the write itself is the only immediate result; the `user_orders` WebSocket channel is also asynchronous and is the stream to wait on for updates.
 	//
 	// Corresponds with GET /portfolio/orders/{order_id} (the `GetOrder` operationId).
 	GetOrder(ctx context.Context, orderId OrderIdPath, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -9372,7 +9372,7 @@ type ClientInterface interface {
 	//
 	// Set `settlement_status=settled` for unarchived settled positions or `all` for both states. These results paginate by event ticker; cursors are specific to settlement status. Archived positions are available via `GET /historical/positions`.
 	//
-	// Use `count_filter=position` for non-zero net holdings, including closed, unsettled markets. Without a count filter, results may include fully exited positions with trading history, realized P&L or fees.
+	// Use `count_filter=position` for non-zero net holdings, including closed, unsettled markets. Without a count filter, results may include fully exited positions with trading history, realized P&L, or fees.
 	//
 	// Pages are counted in events: `limit` caps the number of `event_positions` entries, and every market position of those events that matches the other filters is returned, so `market_positions` can hold more than `limit` entries. Each `event_positions` entry aggregates the event's market positions that match the other filters, such as `count_filter` and `settlement_status`, rather than everything ever traded in the event. `ticker` then narrows `market_positions` to that market without changing the `event_positions` entry: with `count_filter=position`, for example, the event totals leave out the fees and realized P&L of markets in the event that have been fully exited.
 	//
@@ -9601,7 +9601,7 @@ type ClientInterface interface {
 
 	// GetMarketCandlesticks Get Market Candlesticks
 	//
-	// Endpoint for getting candlestick (open, high, low, close) data for a market. `period_interval` sets the length of each candlestick in minutes: 1 (1 minute), 60 (1 hour) or 1440 (1 day).
+	// Endpoint for getting candlestick (open, high, low, close) data for a market. `period_interval` sets the length of each candlestick in minutes: 1 (1 minute), 60 (1 hour), or 1440 (1 day).
 	// Candlesticks for markets that settled before the historical cutoff are only available via `GET /historical/markets/{ticker}/candlesticks`. See [Historical Data](https://docs.kalshi.com/getting_started/historical_data) for details.
 	//
 	// One request can span at most 5,000 periods. If the minutes between `start_ts` and `end_ts` divided by `period_interval` exceed 5,000, the request is rejected with 400 `bad_request` and the `details` field gives the requested and maximum counts. For example, 1-minute candlesticks are limited to about 3.5 days per request; split a longer range into several requests. `start_ts` and `end_ts` must be in seconds; millisecond values are rejected with 400 `bad_request`.
@@ -9613,7 +9613,7 @@ type ClientInterface interface {
 
 	// GetStructuredTargets Get Structured Targets
 	//
-	// Endpoint for listing structured targets, with optional filters by ID, type and competition. Without `ids`, results are paginated: `page_size` sets the page size (max 2000, default 100), and the response `cursor` is passed back as `cursor` to get the next page. With `ids`, every matching target is returned in one response with no `cursor`, and `type`, `competition`, `page_size` and `cursor` are not applied.
+	// Endpoint for listing structured targets, with optional filters by ID, type and competition. Without `ids`, results are paginated: `page_size` sets the page size (max 2000, default 100), and the response `cursor` is passed back as `cursor` to get the next page. With `ids`, every matching target is returned in one response with no `cursor`, and `type`, `competition`, `page_size`, and `cursor` are not applied.
 	//
 	// Corresponds with GET /structured_targets (the `GetStructuredTargets` operationId).
 	GetStructuredTargets(ctx context.Context, params *GetStructuredTargetsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -9682,9 +9682,9 @@ type ClientInterface interface {
 	// | --- | --- | --- |
 	// | 400 | `bad_request` | The body isn't valid JSON, or a field has the wrong type. |
 	// | 400 | `missing_parameters` | A required field is missing or empty. |
-	// | 400 | `invalid_parameters` | A field is present but unusable, or the request can't define a market: a latitude or hour out of range, an `end_hour` not after `start_hour` on one day, an `end_date` other than `date` or the day after it, a window across midnight, in `timezone` or at the location, longer than 24 hours, an unknown variable or strike type, thresholds that don't fit the strike type or the variable's range, a location outside NOAA MRMS coverage, an unknown time zone, a window that doesn't start and end on whole UTC hours, has already ended or starts more than 365 days out, or an hour that a clock change skips or repeats in `timezone`. |
+	// | 400 | `invalid_parameters` | A field is present but unusable, or the request can't define a market: a latitude or hour out of range, an `end_hour` not after `start_hour` on one day, an `end_date` other than `date` or the day after it, a window across midnight, in `timezone` or at the location, longer than 24 hours, an unknown variable or strike type, thresholds that don't fit the strike type or the variable's range, a location outside NOAA MRMS coverage, an unknown time zone, a window that doesn't start and end on whole UTC hours, has already ended, or starts more than 365 days out, or an hour that a clock change skips or repeats in `timezone`. |
 	// | 409 | `weather_point_market_unavailable` | The request is valid but the market isn't offered: the variable isn't offered at that location, the market's grid cell is entirely over open water or outside US land, the window starts in less than 6 hours (15 minutes on demo), the market's window crosses midnight in the location's time zone where `max_window_days` is 1, or the location's time zone can't be determined. |
-	// | 429 | `weather_point_market_limit_exceeded` | A creation limit was reached: the daily limit on new weather markets for your account, or the limit on markets for one variable, location and window. Returning an existing market never counts toward your account's limit. Retrying at once doesn't help. |
+	// | 429 | `weather_point_market_limit_exceeded` | A creation limit was reached: the daily limit on new weather markets for your account, or the limit on markets for one variable, location, and window. Returning an existing market never counts toward your account's limit. Retrying at once doesn't help. |
 	// | 429 | `too_many_requests` | Your API rate limit. This endpoint is charged against your write budget. |
 	//
 	// Takes any type of body and a specified content type.
@@ -9749,9 +9749,9 @@ type ClientInterface interface {
 	// | --- | --- | --- |
 	// | 400 | `bad_request` | The body isn't valid JSON, or a field has the wrong type. |
 	// | 400 | `missing_parameters` | A required field is missing or empty. |
-	// | 400 | `invalid_parameters` | A field is present but unusable, or the request can't define a market: a latitude or hour out of range, an `end_hour` not after `start_hour` on one day, an `end_date` other than `date` or the day after it, a window across midnight, in `timezone` or at the location, longer than 24 hours, an unknown variable or strike type, thresholds that don't fit the strike type or the variable's range, a location outside NOAA MRMS coverage, an unknown time zone, a window that doesn't start and end on whole UTC hours, has already ended or starts more than 365 days out, or an hour that a clock change skips or repeats in `timezone`. |
+	// | 400 | `invalid_parameters` | A field is present but unusable, or the request can't define a market: a latitude or hour out of range, an `end_hour` not after `start_hour` on one day, an `end_date` other than `date` or the day after it, a window across midnight, in `timezone` or at the location, longer than 24 hours, an unknown variable or strike type, thresholds that don't fit the strike type or the variable's range, a location outside NOAA MRMS coverage, an unknown time zone, a window that doesn't start and end on whole UTC hours, has already ended, or starts more than 365 days out, or an hour that a clock change skips or repeats in `timezone`. |
 	// | 409 | `weather_point_market_unavailable` | The request is valid but the market isn't offered: the variable isn't offered at that location, the market's grid cell is entirely over open water or outside US land, the window starts in less than 6 hours (15 minutes on demo), the market's window crosses midnight in the location's time zone where `max_window_days` is 1, or the location's time zone can't be determined. |
-	// | 429 | `weather_point_market_limit_exceeded` | A creation limit was reached: the daily limit on new weather markets for your account, or the limit on markets for one variable, location and window. Returning an existing market never counts toward your account's limit. Retrying at once doesn't help. |
+	// | 429 | `weather_point_market_limit_exceeded` | A creation limit was reached: the daily limit on new weather markets for your account, or the limit on markets for one variable, location, and window. Returning an existing market never counts toward your account's limit. Retrying at once doesn't help. |
 	// | 429 | `too_many_requests` | Your API rate limit. This endpoint is charged against your write budget. |
 	//
 	// Takes a body of the `application/json` content type.
@@ -10027,7 +10027,7 @@ func (c *Client) CancelBlockTradeProposal(ctx context.Context, blockTradeProposa
 
 // AcceptBlockTradeProposalWithBody Accept Block Trade Proposal
 //
-//	Endpoint for accepting a block trade proposal. The caller accepts as whichever side it is named on, and may book that side onto any of its own subaccounts, including one the proposal did not name. Without a subaccount, the side keeps the one the proposal named. A side that has already accepted may accept again to move to another subaccount until the trade executes. The trade executes once both sides have accepted. A proposal that is no longer pending returns 409, and a pending proposal past its expiration returns 400 with code `expired`.
+//	Endpoint for accepting a block trade proposal. The caller accepts as whichever side it is named on, and may book that side onto any of its own subaccounts, including one the proposal did not name. Without a subaccount, the side keeps the one the proposal named. A side that has already accepted may accept again to move to another subaccount until the trade executes. The trade executes once both sides have accepted. A proposal that is no longer pending returns 409, and a pending proposal past its expiration returns 400 with code `expired`. Before the trade executes, accepting or moving to another subaccount may return 400 with code `insufficient_balance`. A refused move leaves the previous acceptance in effect. Accepting reserves no funds, and execution checks both sides.
 //
 // Takes any type of body and a specified content type.
 //
@@ -10046,7 +10046,7 @@ func (c *Client) AcceptBlockTradeProposalWithBody(ctx context.Context, blockTrad
 
 // AcceptBlockTradeProposal Accept Block Trade Proposal
 //
-//	Endpoint for accepting a block trade proposal. The caller accepts as whichever side it is named on, and may book that side onto any of its own subaccounts, including one the proposal did not name. Without a subaccount, the side keeps the one the proposal named. A side that has already accepted may accept again to move to another subaccount until the trade executes. The trade executes once both sides have accepted. A proposal that is no longer pending returns 409, and a pending proposal past its expiration returns 400 with code `expired`.
+//	Endpoint for accepting a block trade proposal. The caller accepts as whichever side it is named on, and may book that side onto any of its own subaccounts, including one the proposal did not name. Without a subaccount, the side keeps the one the proposal named. A side that has already accepted may accept again to move to another subaccount until the trade executes. The trade executes once both sides have accepted. A proposal that is no longer pending returns 409, and a pending proposal past its expiration returns 400 with code `expired`. Before the trade executes, accepting or moving to another subaccount may return 400 with code `insufficient_balance`. A refused move leaves the previous acceptance in effect. Accepting reserves no funds, and execution checks both sides.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -10105,13 +10105,13 @@ func (c *Client) GetCommunicationsID(ctx context.Context, reqEditors ...RequestE
 //
 // **Ordering.** Without `rfq_id`, quotes are listed most recently updated first, and the cursor continues in that order. With `rfq_id`, which requires an RFQ UUID, quotes are sorted on the RFQ's main side (`no` for a target-cost RFQ, `yes` otherwise): the best price first, then the earliest place in line at that price. That order holds within one response only. The cursor still continues by last-updated time rather than by price, so a following page can repeat quotes already returned and leave others out.
 //
-// **Complete ranked list.** Only a request sent with `rfq_id` and without a cursor, whose response returns no cursor, holds a complete ranked list, and it is complete for you and the filters you sent: the quotes visible to you that match the request's ownership, status and time filters, which need not be every quote on the RFQ.
+// **Complete ranked list.** Only a request sent with `rfq_id` and without a cursor, whose response returns no cursor, holds a complete ranked list, and it is complete for you and the filters you sent: the quotes visible to you that match the request's ownership, status, and time filters, which need not be every quote on the RFQ.
 //
 // - A maker sending `user_filter=self` on another user's RFQ receives only its own quotes.
 // - An open single quote on a child RFQ of a batch is listed for its maker but withheld from the batch's requester.
 // - Pass the RFQ ID exactly as it was returned to you. Another spelling of the same UUID, such as a different letter case, passes validation but can leave open quotes out.
 //
-// When that first response does return a cursor, do not follow it. Either repeat the request without a cursor and with a larger `limit`, or omit `rfq_id`, keep the same ownership, status and time filters, page through, and match quotes on their `rfq_id` field. Pass pagination cursors back unchanged.
+// When that first response does return a cursor, do not follow it. Either repeat the request without a cursor and with a larger `limit`, or omit `rfq_id`, keep the same ownership, status, and time filters, page through, and match quotes on their `rfq_id` field. Pass pagination cursors back unchanged.
 //
 // Corresponds with GET /communications/quotes (the `GetQuotes` operationId).
 func (c *Client) GetQuotes(ctx context.Context, params *GetQuotesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -10759,7 +10759,7 @@ func (c *Client) ConfirmRFQQuote(ctx context.Context, rfqId RfqIdPath, quoteId Q
 // Returns the cover market on whether a concert is called off,
 // creating it if it doesn't exist yet. A market is defined by the show
 // (`jambase_event_id`), the date it is scheduled for and the `cover`:
-// `postponed`, `cancelled` or `either`. The same request always returns
+// `postponed`, `cancelled`, or `either`. The same request always returns
 // the same market, so call this before sending an RFQ for a market you
 // haven't seen. `created` tells you whether the market is new.
 //
@@ -10821,7 +10821,7 @@ func (c *Client) CreateConcertCancellationMarketWithBody(ctx context.Context, co
 // Returns the cover market on whether a concert is called off,
 // creating it if it doesn't exist yet. A market is defined by the show
 // (`jambase_event_id`), the date it is scheduled for and the `cover`:
-// `postponed`, `cancelled` or `either`. The same request always returns
+// `postponed`, `cancelled`, or `either`. The same request always returns
 // the same market, so call this before sending an RFQ for a market you
 // haven't seen. `created` tells you whether the market is new.
 //
@@ -10959,7 +10959,7 @@ func (c *Client) SearchConcerts(ctx context.Context, params *SearchConcertsParam
 
 // GetDlpPrograms Get DLP Programs
 //
-//	The public listing of the Designated Liquidity Provider (DLP) program, the one behind the DLP Rewards page: the programs taking bids, with their incentive period, the number of DLPs sought and when bidding closes; and the programs whose DLPs are selected and whose incentive period has not ended, with how many were selected. It carries no rates, makers or quoting requirements. It lists every program, in every category: the DLP Rewards page also leaves out the categories a visitor's website restriction blocks, and this endpoint does not, as `GET /incentive_programs` does not.
+//	The public listing of the Designated Liquidity Provider (DLP) program, the one behind the DLP Rewards page: the programs taking bids, with their incentive period, the number of DLPs sought and when bidding closes; and the programs whose DLPs are selected and whose incentive period has not ended, with how many were selected. It carries no rates, makers, or quoting requirements. It lists every program, in every category: the DLP Rewards page also leaves out the categories a visitor's website restriction blocks, and this endpoint does not, as `GET /incentive_programs` does not.
 //
 // Corresponds with GET /dlp_programs (the `GetDlpPrograms` operationId).
 func (c *Client) GetDlpPrograms(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -11086,7 +11086,7 @@ func (c *Client) GetExchangeSchedule(ctx context.Context, reqEditors ...RequestE
 //
 // Endpoint for getting the exchange status.
 //
-// The top-level fields describe the default exchange index (0). Read the flags only from a 200 response. When the status of the default index cannot be read, the response is a 500, 503 or 504; its body can be an `ExchangeStatus` with `exchange_active` and `trading_active` set to `false`, or an error object, and in neither case does it mean the exchange is paused.
+// The top-level fields describe the default exchange index (0). Read the flags only from a 200 response. When the status of the default index cannot be read, the response is a 500, 503, or 504; its body can be an `ExchangeStatus` with `exchange_active` and `trading_active` set to `false`, or an error object, and in neither case does it mean the exchange is paused.
 //
 // In `exchange_index_statuses` on a 200 response, an index other than 0 whose status request failed or timed out is reported with all of its flags `false`. Read the status again before treating a single `false` reading for one index as a pause.
 //
@@ -11519,7 +11519,7 @@ func (c *Client) UpdateFCMEventContractDailyCap(ctx context.Context, body Update
 // Returns the cover market on whether a flight is canceled or
 // delayed, creating it if it doesn't exist yet. A market is defined by
 // the flight (`carrier`, `flight_number`, `departure_airport`,
-// `arrival_airport` and `scheduled_date`), the `cover` (`cancelled`,
+// `arrival_airport`, and `scheduled_date`), the `cover` (`cancelled`,
 // `delayed` or `either`) and, for `delayed` and `either`, the
 // `delay_basis` and `delay_minutes`. The same request always returns the
 // same market, so call this before sending an RFQ for a market you
@@ -11581,7 +11581,7 @@ func (c *Client) CreateFlightDisruptionMarketWithBody(ctx context.Context, conte
 // Returns the cover market on whether a flight is canceled or
 // delayed, creating it if it doesn't exist yet. A market is defined by
 // the flight (`carrier`, `flight_number`, `departure_airport`,
-// `arrival_airport` and `scheduled_date`), the `cover` (`cancelled`,
+// `arrival_airport`, and `scheduled_date`), the `cover` (`cancelled`,
 // `delayed` or `either`) and, for `delayed` and `either`, the
 // `delay_basis` and `delay_minutes`. The same request always returns the
 // same market, so call this before sending an RFQ for a market you
@@ -12097,7 +12097,7 @@ func (c *Client) GetTrades(ctx context.Context, params *GetTradesParams, reqEdit
 
 // GetMarket Get Market
 //
-//	Endpoint for getting data about a specific market by its ticker. A market represents a specific binary outcome within an event that users can trade on (e.g., "Will candidate X win?"). Markets have yes/no positions, current prices, volume, and settlement rules. The response is cached for a short time, so prices, sizes and `status` can lag the exchange by a few seconds; use the WebSocket API when you need current state.
+//	Endpoint for getting data about a specific market by its ticker. A market represents a specific binary outcome within an event that users can trade on (e.g., "Will candidate X win?"). Markets have yes/no positions, current prices, volume, and settlement rules. The response is cached for a short time, so prices, sizes, and `status` can lag the exchange by a few seconds; use the WebSocket API when you need current state.
 //
 // Corresponds with GET /markets/{ticker} (the `GetMarket` operationId).
 func (c *Client) GetMarket(ctx context.Context, ticker TickerPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -12199,7 +12199,7 @@ func (c *Client) GetMultivariateEventCollection(ctx context.Context, collectionT
 
 // CreateMarketInMultivariateEventCollectionWithBody Create Market In Multivariate Event Collection
 //
-// Endpoint for creating an individual market in a multivariate event collection. This endpoint must be hit at least once before a combo market can be quoted or traded. If the same legs were created before, it returns the existing market, which does not count toward the limit; the legs are still validated again, so a selection that worked before can later be rejected. On the production API, the standard limit is 5000 new markets per user per rolling 7 days, counted both across all collections and within each collection; over either limit the endpoint returns 429 `too_many_requests` until earlier creations pass the 7-day mark. Ordinary request-rate limiting returns the same status and code. A leg selection that cannot be combined returns 400 with `code` `conflicting_leg_outcomes`, `duplicated_legs` or `invalid_market_combination`.
+// Endpoint for creating an individual market in a multivariate event collection. This endpoint must be hit at least once before a combo market can be quoted or traded. If the same legs were created before, it returns the existing market, which does not count toward the limit; the legs are still validated again, so a selection that worked before can later be rejected. On the production API, the standard limit is 5000 new markets per user per rolling 7 days, counted both across all collections and within each collection; over either limit the endpoint returns 429 `too_many_requests` until earlier creations pass the 7-day mark. Ordinary request-rate limiting returns the same status and code. A leg selection that cannot be combined returns 400 with `code` `conflicting_leg_outcomes`, `duplicated_legs`, or `invalid_market_combination`.
 //
 // Takes any type of body and a specified content type.
 //
@@ -12218,7 +12218,7 @@ func (c *Client) CreateMarketInMultivariateEventCollectionWithBody(ctx context.C
 
 // CreateMarketInMultivariateEventCollection Create Market In Multivariate Event Collection
 //
-// Endpoint for creating an individual market in a multivariate event collection. This endpoint must be hit at least once before a combo market can be quoted or traded. If the same legs were created before, it returns the existing market, which does not count toward the limit; the legs are still validated again, so a selection that worked before can later be rejected. On the production API, the standard limit is 5000 new markets per user per rolling 7 days, counted both across all collections and within each collection; over either limit the endpoint returns 429 `too_many_requests` until earlier creations pass the 7-day mark. Ordinary request-rate limiting returns the same status and code. A leg selection that cannot be combined returns 400 with `code` `conflicting_leg_outcomes`, `duplicated_legs` or `invalid_market_combination`.
+// Endpoint for creating an individual market in a multivariate event collection. This endpoint must be hit at least once before a combo market can be quoted or traded. If the same legs were created before, it returns the existing market, which does not count toward the limit; the legs are still validated again, so a selection that worked before can later be rejected. On the production API, the standard limit is 5000 new markets per user per rolling 7 days, counted both across all collections and within each collection; over either limit the endpoint returns 429 `too_many_requests` until earlier creations pass the 7-day mark. Ordinary request-rate limiting returns the same status and code. A leg selection that cannot be combined returns 400 with `code` `conflicting_leg_outcomes`, `duplicated_legs`, or `invalid_market_combination`.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -12310,7 +12310,7 @@ func (c *Client) CancelAllOrders(ctx context.Context, params *CancelAllOrdersPar
 
 // CreateOrderV2WithBody Create Order (V2)
 //
-// Endpoint for submitting event-market orders using the V2 request/response shape (single-book `bid`/`ask` side and fixed-point dollar prices). The legacy `/portfolio/orders` write endpoints (create, cancel, amend, decrease and their batch forms) have been removed and now return `410 Gone` with code `deprecated_v1_order_endpoint`; use this path instead. A `201` means the order was accepted, not that it is resting: check `remaining_count`. See [Order Errors](/getting_started/order_errors) for the error codes this endpoint returns.
+// Endpoint for submitting event-market orders using the V2 request/response shape (single-book `bid`/`ask` side and fixed-point dollar prices). The legacy `/portfolio/orders` write endpoints (create, cancel, amend, decrease, and their batch forms) have been removed and now return `410 Gone` with code `deprecated_v1_order_endpoint`; use this path instead. A `201` means the order was accepted, not that it is resting: check `remaining_count`. See [Order Errors](/getting_started/order_errors) for the error codes this endpoint returns.
 //
 // Takes any type of body and a specified content type.
 //
@@ -12329,7 +12329,7 @@ func (c *Client) CreateOrderV2WithBody(ctx context.Context, contentType string, 
 
 // CreateOrderV2 Create Order (V2)
 //
-// Endpoint for submitting event-market orders using the V2 request/response shape (single-book `bid`/`ask` side and fixed-point dollar prices). The legacy `/portfolio/orders` write endpoints (create, cancel, amend, decrease and their batch forms) have been removed and now return `410 Gone` with code `deprecated_v1_order_endpoint`; use this path instead. A `201` means the order was accepted, not that it is resting: check `remaining_count`. See [Order Errors](/getting_started/order_errors) for the error codes this endpoint returns.
+// Endpoint for submitting event-market orders using the V2 request/response shape (single-book `bid`/`ask` side and fixed-point dollar prices). The legacy `/portfolio/orders` write endpoints (create, cancel, amend, decrease, and their batch forms) have been removed and now return `410 Gone` with code `deprecated_v1_order_endpoint`; use this path instead. A `201` means the order was accepted, not that it is resting: check `remaining_count`. See [Order Errors](/getting_started/order_errors) for the error codes this endpoint returns.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -12960,7 +12960,7 @@ func (c *Client) GetOrderQueuePositions(ctx context.Context, params *GetOrderQue
 
 // GetOrder Get Order
 //
-//	Endpoint for getting a single order. Order reads are updated asynchronously after the matching engine processes a write, so an order created, amended or cancelled moments ago can briefly return `404 not_found` or its previous state. The response of the write itself is the only immediate result; the `user_orders` WebSocket channel is also asynchronous and is the stream to wait on for updates.
+//	Endpoint for getting a single order. Order reads are updated asynchronously after the matching engine processes a write, so an order created, amended, or cancelled moments ago can briefly return `404 not_found` or its previous state. The response of the write itself is the only immediate result; the `user_orders` WebSocket channel is also asynchronous and is the stream to wait on for updates.
 //
 // Corresponds with GET /portfolio/orders/{order_id} (the `GetOrder` operationId).
 func (c *Client) GetOrder(ctx context.Context, orderId OrderIdPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -12998,7 +12998,7 @@ func (c *Client) GetOrderQueuePosition(ctx context.Context, orderId OrderIdPath,
 //
 // Set `settlement_status=settled` for unarchived settled positions or `all` for both states. These results paginate by event ticker; cursors are specific to settlement status. Archived positions are available via `GET /historical/positions`.
 //
-// Use `count_filter=position` for non-zero net holdings, including closed, unsettled markets. Without a count filter, results may include fully exited positions with trading history, realized P&L or fees.
+// Use `count_filter=position` for non-zero net holdings, including closed, unsettled markets. Without a count filter, results may include fully exited positions with trading history, realized P&L, or fees.
 //
 // Pages are counted in events: `limit` caps the number of `event_positions` entries, and every market position of those events that matches the other filters is returned, so `market_positions` can hold more than `limit` entries. Each `event_positions` entry aggregates the event's market positions that match the other filters, such as `count_filter` and `settlement_status`, rather than everything ever traded in the event. `ticker` then narrows `market_positions` to that market without changing the `event_positions` entry: with `count_filter=position`, for example, the event totals leave out the fees and realized P&L of markets in the event that have been fully exited.
 //
@@ -13497,7 +13497,7 @@ func (c *Client) GetEventForecastPercentilesHistory(ctx context.Context, seriesT
 
 // GetMarketCandlesticks Get Market Candlesticks
 //
-// Endpoint for getting candlestick (open, high, low, close) data for a market. `period_interval` sets the length of each candlestick in minutes: 1 (1 minute), 60 (1 hour) or 1440 (1 day).
+// Endpoint for getting candlestick (open, high, low, close) data for a market. `period_interval` sets the length of each candlestick in minutes: 1 (1 minute), 60 (1 hour), or 1440 (1 day).
 // Candlesticks for markets that settled before the historical cutoff are only available via `GET /historical/markets/{ticker}/candlesticks`. See [Historical Data](https://docs.kalshi.com/getting_started/historical_data) for details.
 //
 // One request can span at most 5,000 periods. If the minutes between `start_ts` and `end_ts` divided by `period_interval` exceed 5,000, the request is rejected with 400 `bad_request` and the `details` field gives the requested and maximum counts. For example, 1-minute candlesticks are limited to about 3.5 days per request; split a longer range into several requests. `start_ts` and `end_ts` must be in seconds; millisecond values are rejected with 400 `bad_request`.
@@ -13519,7 +13519,7 @@ func (c *Client) GetMarketCandlesticks(ctx context.Context, seriesTicker string,
 
 // GetStructuredTargets Get Structured Targets
 //
-// Endpoint for listing structured targets, with optional filters by ID, type and competition. Without `ids`, results are paginated: `page_size` sets the page size (max 2000, default 100), and the response `cursor` is passed back as `cursor` to get the next page. With `ids`, every matching target is returned in one response with no `cursor`, and `type`, `competition`, `page_size` and `cursor` are not applied.
+// Endpoint for listing structured targets, with optional filters by ID, type and competition. Without `ids`, results are paginated: `page_size` sets the page size (max 2000, default 100), and the response `cursor` is passed back as `cursor` to get the next page. With `ids`, every matching target is returned in one response with no `cursor`, and `type`, `competition`, `page_size`, and `cursor` are not applied.
 //
 // Corresponds with GET /structured_targets (the `GetStructuredTargets` operationId).
 func (c *Client) GetStructuredTargets(ctx context.Context, params *GetStructuredTargetsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -13608,9 +13608,9 @@ func (c *Client) GetStructuredTarget(ctx context.Context, structuredTargetId str
 // | --- | --- | --- |
 // | 400 | `bad_request` | The body isn't valid JSON, or a field has the wrong type. |
 // | 400 | `missing_parameters` | A required field is missing or empty. |
-// | 400 | `invalid_parameters` | A field is present but unusable, or the request can't define a market: a latitude or hour out of range, an `end_hour` not after `start_hour` on one day, an `end_date` other than `date` or the day after it, a window across midnight, in `timezone` or at the location, longer than 24 hours, an unknown variable or strike type, thresholds that don't fit the strike type or the variable's range, a location outside NOAA MRMS coverage, an unknown time zone, a window that doesn't start and end on whole UTC hours, has already ended or starts more than 365 days out, or an hour that a clock change skips or repeats in `timezone`. |
+// | 400 | `invalid_parameters` | A field is present but unusable, or the request can't define a market: a latitude or hour out of range, an `end_hour` not after `start_hour` on one day, an `end_date` other than `date` or the day after it, a window across midnight, in `timezone` or at the location, longer than 24 hours, an unknown variable or strike type, thresholds that don't fit the strike type or the variable's range, a location outside NOAA MRMS coverage, an unknown time zone, a window that doesn't start and end on whole UTC hours, has already ended, or starts more than 365 days out, or an hour that a clock change skips or repeats in `timezone`. |
 // | 409 | `weather_point_market_unavailable` | The request is valid but the market isn't offered: the variable isn't offered at that location, the market's grid cell is entirely over open water or outside US land, the window starts in less than 6 hours (15 minutes on demo), the market's window crosses midnight in the location's time zone where `max_window_days` is 1, or the location's time zone can't be determined. |
-// | 429 | `weather_point_market_limit_exceeded` | A creation limit was reached: the daily limit on new weather markets for your account, or the limit on markets for one variable, location and window. Returning an existing market never counts toward your account's limit. Retrying at once doesn't help. |
+// | 429 | `weather_point_market_limit_exceeded` | A creation limit was reached: the daily limit on new weather markets for your account, or the limit on markets for one variable, location, and window. Returning an existing market never counts toward your account's limit. Retrying at once doesn't help. |
 // | 429 | `too_many_requests` | Your API rate limit. This endpoint is charged against your write budget. |
 //
 // Takes any type of body and a specified content type.
@@ -13685,9 +13685,9 @@ func (c *Client) CreateWeatherPointMarketWithBody(ctx context.Context, contentTy
 // | --- | --- | --- |
 // | 400 | `bad_request` | The body isn't valid JSON, or a field has the wrong type. |
 // | 400 | `missing_parameters` | A required field is missing or empty. |
-// | 400 | `invalid_parameters` | A field is present but unusable, or the request can't define a market: a latitude or hour out of range, an `end_hour` not after `start_hour` on one day, an `end_date` other than `date` or the day after it, a window across midnight, in `timezone` or at the location, longer than 24 hours, an unknown variable or strike type, thresholds that don't fit the strike type or the variable's range, a location outside NOAA MRMS coverage, an unknown time zone, a window that doesn't start and end on whole UTC hours, has already ended or starts more than 365 days out, or an hour that a clock change skips or repeats in `timezone`. |
+// | 400 | `invalid_parameters` | A field is present but unusable, or the request can't define a market: a latitude or hour out of range, an `end_hour` not after `start_hour` on one day, an `end_date` other than `date` or the day after it, a window across midnight, in `timezone` or at the location, longer than 24 hours, an unknown variable or strike type, thresholds that don't fit the strike type or the variable's range, a location outside NOAA MRMS coverage, an unknown time zone, a window that doesn't start and end on whole UTC hours, has already ended, or starts more than 365 days out, or an hour that a clock change skips or repeats in `timezone`. |
 // | 409 | `weather_point_market_unavailable` | The request is valid but the market isn't offered: the variable isn't offered at that location, the market's grid cell is entirely over open water or outside US land, the window starts in less than 6 hours (15 minutes on demo), the market's window crosses midnight in the location's time zone where `max_window_days` is 1, or the location's time zone can't be determined. |
-// | 429 | `weather_point_market_limit_exceeded` | A creation limit was reached: the daily limit on new weather markets for your account, or the limit on markets for one variable, location and window. Returning an existing market never counts toward your account's limit. Retrying at once doesn't help. |
+// | 429 | `weather_point_market_limit_exceeded` | A creation limit was reached: the daily limit on new weather markets for your account, or the limit on markets for one variable, location, and window. Returning an existing market never counts toward your account's limit. Retrying at once doesn't help. |
 // | 429 | `too_many_requests` | Your API rate limit. This endpoint is charged against your write budget. |
 //
 // Takes a body of the `application/json` content type.
@@ -22763,7 +22763,7 @@ type ClientWithResponsesInterface interface {
 
 	// AcceptBlockTradeProposalWithBodyWithResponse Accept Block Trade Proposal
 	//
-	//  Endpoint for accepting a block trade proposal. The caller accepts as whichever side it is named on, and may book that side onto any of its own subaccounts, including one the proposal did not name. Without a subaccount, the side keeps the one the proposal named. A side that has already accepted may accept again to move to another subaccount until the trade executes. The trade executes once both sides have accepted. A proposal that is no longer pending returns 409, and a pending proposal past its expiration returns 400 with code `expired`.
+	//  Endpoint for accepting a block trade proposal. The caller accepts as whichever side it is named on, and may book that side onto any of its own subaccounts, including one the proposal did not name. Without a subaccount, the side keeps the one the proposal named. A side that has already accepted may accept again to move to another subaccount until the trade executes. The trade executes once both sides have accepted. A proposal that is no longer pending returns 409, and a pending proposal past its expiration returns 400 with code `expired`. Before the trade executes, accepting or moving to another subaccount may return 400 with code `insufficient_balance`. A refused move leaves the previous acceptance in effect. Accepting reserves no funds, and execution checks both sides.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -22772,7 +22772,7 @@ type ClientWithResponsesInterface interface {
 
 	// AcceptBlockTradeProposalWithResponse Accept Block Trade Proposal
 	//
-	//  Endpoint for accepting a block trade proposal. The caller accepts as whichever side it is named on, and may book that side onto any of its own subaccounts, including one the proposal did not name. Without a subaccount, the side keeps the one the proposal named. A side that has already accepted may accept again to move to another subaccount until the trade executes. The trade executes once both sides have accepted. A proposal that is no longer pending returns 409, and a pending proposal past its expiration returns 400 with code `expired`.
+	//  Endpoint for accepting a block trade proposal. The caller accepts as whichever side it is named on, and may book that side onto any of its own subaccounts, including one the proposal did not name. Without a subaccount, the side keeps the one the proposal named. A side that has already accepted may accept again to move to another subaccount until the trade executes. The trade executes once both sides have accepted. A proposal that is no longer pending returns 409, and a pending proposal past its expiration returns 400 with code `expired`. Before the trade executes, accepting or moving to another subaccount may return 400 with code `insufficient_balance`. A refused move leaves the previous acceptance in effect. Accepting reserves no funds, and execution checks both sides.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -22805,13 +22805,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// **Ordering.** Without `rfq_id`, quotes are listed most recently updated first, and the cursor continues in that order. With `rfq_id`, which requires an RFQ UUID, quotes are sorted on the RFQ's main side (`no` for a target-cost RFQ, `yes` otherwise): the best price first, then the earliest place in line at that price. That order holds within one response only. The cursor still continues by last-updated time rather than by price, so a following page can repeat quotes already returned and leave others out.
 	//
-	// **Complete ranked list.** Only a request sent with `rfq_id` and without a cursor, whose response returns no cursor, holds a complete ranked list, and it is complete for you and the filters you sent: the quotes visible to you that match the request's ownership, status and time filters, which need not be every quote on the RFQ.
+	// **Complete ranked list.** Only a request sent with `rfq_id` and without a cursor, whose response returns no cursor, holds a complete ranked list, and it is complete for you and the filters you sent: the quotes visible to you that match the request's ownership, status, and time filters, which need not be every quote on the RFQ.
 	//
 	// - A maker sending `user_filter=self` on another user's RFQ receives only its own quotes.
 	// - An open single quote on a child RFQ of a batch is listed for its maker but withheld from the batch's requester.
 	// - Pass the RFQ ID exactly as it was returned to you. Another spelling of the same UUID, such as a different letter case, passes validation but can leave open quotes out.
 	//
-	// When that first response does return a cursor, do not follow it. Either repeat the request without a cursor and with a larger `limit`, or omit `rfq_id`, keep the same ownership, status and time filters, page through, and match quotes on their `rfq_id` field. Pass pagination cursors back unchanged.
+	// When that first response does return a cursor, do not follow it. Either repeat the request without a cursor and with a larger `limit`, or omit `rfq_id`, keep the same ownership, status, and time filters, page through, and match quotes on their `rfq_id` field. Pass pagination cursors back unchanged.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -23145,7 +23145,7 @@ type ClientWithResponsesInterface interface {
 	// Returns the cover market on whether a concert is called off,
 	// creating it if it doesn't exist yet. A market is defined by the show
 	// (`jambase_event_id`), the date it is scheduled for and the `cover`:
-	// `postponed`, `cancelled` or `either`. The same request always returns
+	// `postponed`, `cancelled`, or `either`. The same request always returns
 	// the same market, so call this before sending an RFQ for a market you
 	// haven't seen. `created` tells you whether the market is new.
 	//
@@ -23197,7 +23197,7 @@ type ClientWithResponsesInterface interface {
 	// Returns the cover market on whether a concert is called off,
 	// creating it if it doesn't exist yet. A market is defined by the show
 	// (`jambase_event_id`), the date it is scheduled for and the `cover`:
-	// `postponed`, `cancelled` or `either`. The same request always returns
+	// `postponed`, `cancelled`, or `either`. The same request always returns
 	// the same market, so call this before sending an RFQ for a market you
 	// haven't seen. `created` tells you whether the market is new.
 	//
@@ -23301,7 +23301,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetDlpProgramsWithResponse Get DLP Programs
 	//
-	//  The public listing of the Designated Liquidity Provider (DLP) program, the one behind the DLP Rewards page: the programs taking bids, with their incentive period, the number of DLPs sought and when bidding closes; and the programs whose DLPs are selected and whose incentive period has not ended, with how many were selected. It carries no rates, makers or quoting requirements. It lists every program, in every category: the DLP Rewards page also leaves out the categories a visitor's website restriction blocks, and this endpoint does not, as `GET /incentive_programs` does not.
+	//  The public listing of the Designated Liquidity Provider (DLP) program, the one behind the DLP Rewards page: the programs taking bids, with their incentive period, the number of DLPs sought and when bidding closes; and the programs whose DLPs are selected and whose incentive period has not ended, with how many were selected. It carries no rates, makers, or quoting requirements. It lists every program, in every category: the DLP Rewards page also leaves out the categories a visitor's website restriction blocks, and this endpoint does not, as `GET /incentive_programs` does not.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -23372,7 +23372,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// Endpoint for getting the exchange status.
 	//
-	// The top-level fields describe the default exchange index (0). Read the flags only from a 200 response. When the status of the default index cannot be read, the response is a 500, 503 or 504; its body can be an `ExchangeStatus` with `exchange_active` and `trading_active` set to `false`, or an error object, and in neither case does it mean the exchange is paused.
+	// The top-level fields describe the default exchange index (0). Read the flags only from a 200 response. When the status of the default index cannot be read, the response is a 500, 503, or 504; its body can be an `ExchangeStatus` with `exchange_active` and `trading_active` set to `false`, or an error object, and in neither case does it mean the exchange is paused.
 	//
 	// In `exchange_index_statuses` on a 200 response, an index other than 0 whose status request failed or timed out is reported with all of its flags `false`. Read the status again before treating a single `false` reading for one index as a pause.
 	//
@@ -23653,7 +23653,7 @@ type ClientWithResponsesInterface interface {
 	// Returns the cover market on whether a flight is canceled or
 	// delayed, creating it if it doesn't exist yet. A market is defined by
 	// the flight (`carrier`, `flight_number`, `departure_airport`,
-	// `arrival_airport` and `scheduled_date`), the `cover` (`cancelled`,
+	// `arrival_airport`, and `scheduled_date`), the `cover` (`cancelled`,
 	// `delayed` or `either`) and, for `delayed` and `either`, the
 	// `delay_basis` and `delay_minutes`. The same request always returns the
 	// same market, so call this before sending an RFQ for a market you
@@ -23705,7 +23705,7 @@ type ClientWithResponsesInterface interface {
 	// Returns the cover market on whether a flight is canceled or
 	// delayed, creating it if it doesn't exist yet. A market is defined by
 	// the flight (`carrier`, `flight_number`, `departure_airport`,
-	// `arrival_airport` and `scheduled_date`), the `cover` (`cancelled`,
+	// `arrival_airport`, and `scheduled_date`), the `cover` (`cancelled`,
 	// `delayed` or `either`) and, for `delayed` and `either`, the
 	// `delay_basis` and `delay_minutes`. The same request always returns the
 	// same market, so call this before sending an RFQ for a market you
@@ -24021,7 +24021,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetMarketWithResponse Get Market
 	//
-	//  Endpoint for getting data about a specific market by its ticker. A market represents a specific binary outcome within an event that users can trade on (e.g., "Will candidate X win?"). Markets have yes/no positions, current prices, volume, and settlement rules. The response is cached for a short time, so prices, sizes and `status` can lag the exchange by a few seconds; use the WebSocket API when you need current state.
+	//  Endpoint for getting data about a specific market by its ticker. A market represents a specific binary outcome within an event that users can trade on (e.g., "Will candidate X win?"). Markets have yes/no positions, current prices, volume, and settlement rules. The response is cached for a short time, so prices, sizes, and `status` can lag the exchange by a few seconds; use the WebSocket API when you need current state.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -24075,7 +24075,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateMarketInMultivariateEventCollectionWithBodyWithResponse Create Market In Multivariate Event Collection
 	//
-	// Endpoint for creating an individual market in a multivariate event collection. This endpoint must be hit at least once before a combo market can be quoted or traded. If the same legs were created before, it returns the existing market, which does not count toward the limit; the legs are still validated again, so a selection that worked before can later be rejected. On the production API, the standard limit is 5000 new markets per user per rolling 7 days, counted both across all collections and within each collection; over either limit the endpoint returns 429 `too_many_requests` until earlier creations pass the 7-day mark. Ordinary request-rate limiting returns the same status and code. A leg selection that cannot be combined returns 400 with `code` `conflicting_leg_outcomes`, `duplicated_legs` or `invalid_market_combination`.
+	// Endpoint for creating an individual market in a multivariate event collection. This endpoint must be hit at least once before a combo market can be quoted or traded. If the same legs were created before, it returns the existing market, which does not count toward the limit; the legs are still validated again, so a selection that worked before can later be rejected. On the production API, the standard limit is 5000 new markets per user per rolling 7 days, counted both across all collections and within each collection; over either limit the endpoint returns 429 `too_many_requests` until earlier creations pass the 7-day mark. Ordinary request-rate limiting returns the same status and code. A leg selection that cannot be combined returns 400 with `code` `conflicting_leg_outcomes`, `duplicated_legs`, or `invalid_market_combination`.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -24084,7 +24084,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateMarketInMultivariateEventCollectionWithResponse Create Market In Multivariate Event Collection
 	//
-	// Endpoint for creating an individual market in a multivariate event collection. This endpoint must be hit at least once before a combo market can be quoted or traded. If the same legs were created before, it returns the existing market, which does not count toward the limit; the legs are still validated again, so a selection that worked before can later be rejected. On the production API, the standard limit is 5000 new markets per user per rolling 7 days, counted both across all collections and within each collection; over either limit the endpoint returns 429 `too_many_requests` until earlier creations pass the 7-day mark. Ordinary request-rate limiting returns the same status and code. A leg selection that cannot be combined returns 400 with `code` `conflicting_leg_outcomes`, `duplicated_legs` or `invalid_market_combination`.
+	// Endpoint for creating an individual market in a multivariate event collection. This endpoint must be hit at least once before a combo market can be quoted or traded. If the same legs were created before, it returns the existing market, which does not count toward the limit; the legs are still validated again, so a selection that worked before can later be rejected. On the production API, the standard limit is 5000 new markets per user per rolling 7 days, counted both across all collections and within each collection; over either limit the endpoint returns 429 `too_many_requests` until earlier creations pass the 7-day mark. Ordinary request-rate limiting returns the same status and code. A leg selection that cannot be combined returns 400 with `code` `conflicting_leg_outcomes`, `duplicated_legs`, or `invalid_market_combination`.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -24134,7 +24134,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateOrderV2WithBodyWithResponse Create Order (V2)
 	//
-	// Endpoint for submitting event-market orders using the V2 request/response shape (single-book `bid`/`ask` side and fixed-point dollar prices). The legacy `/portfolio/orders` write endpoints (create, cancel, amend, decrease and their batch forms) have been removed and now return `410 Gone` with code `deprecated_v1_order_endpoint`; use this path instead. A `201` means the order was accepted, not that it is resting: check `remaining_count`. See [Order Errors](/getting_started/order_errors) for the error codes this endpoint returns.
+	// Endpoint for submitting event-market orders using the V2 request/response shape (single-book `bid`/`ask` side and fixed-point dollar prices). The legacy `/portfolio/orders` write endpoints (create, cancel, amend, decrease, and their batch forms) have been removed and now return `410 Gone` with code `deprecated_v1_order_endpoint`; use this path instead. A `201` means the order was accepted, not that it is resting: check `remaining_count`. See [Order Errors](/getting_started/order_errors) for the error codes this endpoint returns.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -24143,7 +24143,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateOrderV2WithResponse Create Order (V2)
 	//
-	// Endpoint for submitting event-market orders using the V2 request/response shape (single-book `bid`/`ask` side and fixed-point dollar prices). The legacy `/portfolio/orders` write endpoints (create, cancel, amend, decrease and their batch forms) have been removed and now return `410 Gone` with code `deprecated_v1_order_endpoint`; use this path instead. A `201` means the order was accepted, not that it is resting: check `remaining_count`. See [Order Errors](/getting_started/order_errors) for the error codes this endpoint returns.
+	// Endpoint for submitting event-market orders using the V2 request/response shape (single-book `bid`/`ask` side and fixed-point dollar prices). The legacy `/portfolio/orders` write endpoints (create, cancel, amend, decrease, and their batch forms) have been removed and now return `410 Gone` with code `deprecated_v1_order_endpoint`; use this path instead. A `201` means the order was accepted, not that it is resting: check `remaining_count`. See [Order Errors](/getting_started/order_errors) for the error codes this endpoint returns.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -24464,7 +24464,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetOrderWithResponse Get Order
 	//
-	//  Endpoint for getting a single order. Order reads are updated asynchronously after the matching engine processes a write, so an order created, amended or cancelled moments ago can briefly return `404 not_found` or its previous state. The response of the write itself is the only immediate result; the `user_orders` WebSocket channel is also asynchronous and is the stream to wait on for updates.
+	//  Endpoint for getting a single order. Order reads are updated asynchronously after the matching engine processes a write, so an order created, amended, or cancelled moments ago can briefly return `404 not_found` or its previous state. The response of the write itself is the only immediate result; the `user_orders` WebSocket channel is also asynchronous and is the stream to wait on for updates.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -24486,7 +24486,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// Set `settlement_status=settled` for unarchived settled positions or `all` for both states. These results paginate by event ticker; cursors are specific to settlement status. Archived positions are available via `GET /historical/positions`.
 	//
-	// Use `count_filter=position` for non-zero net holdings, including closed, unsettled markets. Without a count filter, results may include fully exited positions with trading history, realized P&L or fees.
+	// Use `count_filter=position` for non-zero net holdings, including closed, unsettled markets. Without a count filter, results may include fully exited positions with trading history, realized P&L, or fees.
 	//
 	// Pages are counted in events: `limit` caps the number of `event_positions` entries, and every market position of those events that matches the other filters is returned, so `market_positions` can hold more than `limit` entries. Each `event_positions` entry aggregates the event's market positions that match the other filters, such as `count_filter` and `settlement_status`, rather than everything ever traded in the event. `ticker` then narrows `market_positions` to that market without changing the `event_positions` entry: with `count_filter=position`, for example, the event totals leave out the fees and realized P&L of markets in the event that have been fully exited.
 	//
@@ -24749,7 +24749,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetMarketCandlesticksWithResponse Get Market Candlesticks
 	//
-	// Endpoint for getting candlestick (open, high, low, close) data for a market. `period_interval` sets the length of each candlestick in minutes: 1 (1 minute), 60 (1 hour) or 1440 (1 day).
+	// Endpoint for getting candlestick (open, high, low, close) data for a market. `period_interval` sets the length of each candlestick in minutes: 1 (1 minute), 60 (1 hour), or 1440 (1 day).
 	// Candlesticks for markets that settled before the historical cutoff are only available via `GET /historical/markets/{ticker}/candlesticks`. See [Historical Data](https://docs.kalshi.com/getting_started/historical_data) for details.
 	//
 	// One request can span at most 5,000 periods. If the minutes between `start_ts` and `end_ts` divided by `period_interval` exceed 5,000, the request is rejected with 400 `bad_request` and the `details` field gives the requested and maximum counts. For example, 1-minute candlesticks are limited to about 3.5 days per request; split a longer range into several requests. `start_ts` and `end_ts` must be in seconds; millisecond values are rejected with 400 `bad_request`.
@@ -24763,7 +24763,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetStructuredTargetsWithResponse Get Structured Targets
 	//
-	// Endpoint for listing structured targets, with optional filters by ID, type and competition. Without `ids`, results are paginated: `page_size` sets the page size (max 2000, default 100), and the response `cursor` is passed back as `cursor` to get the next page. With `ids`, every matching target is returned in one response with no `cursor`, and `type`, `competition`, `page_size` and `cursor` are not applied.
+	// Endpoint for listing structured targets, with optional filters by ID, type and competition. Without `ids`, results are paginated: `page_size` sets the page size (max 2000, default 100), and the response `cursor` is passed back as `cursor` to get the next page. With `ids`, every matching target is returned in one response with no `cursor`, and `type`, `competition`, `page_size`, and `cursor` are not applied.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -24836,9 +24836,9 @@ type ClientWithResponsesInterface interface {
 	// | --- | --- | --- |
 	// | 400 | `bad_request` | The body isn't valid JSON, or a field has the wrong type. |
 	// | 400 | `missing_parameters` | A required field is missing or empty. |
-	// | 400 | `invalid_parameters` | A field is present but unusable, or the request can't define a market: a latitude or hour out of range, an `end_hour` not after `start_hour` on one day, an `end_date` other than `date` or the day after it, a window across midnight, in `timezone` or at the location, longer than 24 hours, an unknown variable or strike type, thresholds that don't fit the strike type or the variable's range, a location outside NOAA MRMS coverage, an unknown time zone, a window that doesn't start and end on whole UTC hours, has already ended or starts more than 365 days out, or an hour that a clock change skips or repeats in `timezone`. |
+	// | 400 | `invalid_parameters` | A field is present but unusable, or the request can't define a market: a latitude or hour out of range, an `end_hour` not after `start_hour` on one day, an `end_date` other than `date` or the day after it, a window across midnight, in `timezone` or at the location, longer than 24 hours, an unknown variable or strike type, thresholds that don't fit the strike type or the variable's range, a location outside NOAA MRMS coverage, an unknown time zone, a window that doesn't start and end on whole UTC hours, has already ended, or starts more than 365 days out, or an hour that a clock change skips or repeats in `timezone`. |
 	// | 409 | `weather_point_market_unavailable` | The request is valid but the market isn't offered: the variable isn't offered at that location, the market's grid cell is entirely over open water or outside US land, the window starts in less than 6 hours (15 minutes on demo), the market's window crosses midnight in the location's time zone where `max_window_days` is 1, or the location's time zone can't be determined. |
-	// | 429 | `weather_point_market_limit_exceeded` | A creation limit was reached: the daily limit on new weather markets for your account, or the limit on markets for one variable, location and window. Returning an existing market never counts toward your account's limit. Retrying at once doesn't help. |
+	// | 429 | `weather_point_market_limit_exceeded` | A creation limit was reached: the daily limit on new weather markets for your account, or the limit on markets for one variable, location, and window. Returning an existing market never counts toward your account's limit. Retrying at once doesn't help. |
 	// | 429 | `too_many_requests` | Your API rate limit. This endpoint is charged against your write budget. |
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -24903,9 +24903,9 @@ type ClientWithResponsesInterface interface {
 	// | --- | --- | --- |
 	// | 400 | `bad_request` | The body isn't valid JSON, or a field has the wrong type. |
 	// | 400 | `missing_parameters` | A required field is missing or empty. |
-	// | 400 | `invalid_parameters` | A field is present but unusable, or the request can't define a market: a latitude or hour out of range, an `end_hour` not after `start_hour` on one day, an `end_date` other than `date` or the day after it, a window across midnight, in `timezone` or at the location, longer than 24 hours, an unknown variable or strike type, thresholds that don't fit the strike type or the variable's range, a location outside NOAA MRMS coverage, an unknown time zone, a window that doesn't start and end on whole UTC hours, has already ended or starts more than 365 days out, or an hour that a clock change skips or repeats in `timezone`. |
+	// | 400 | `invalid_parameters` | A field is present but unusable, or the request can't define a market: a latitude or hour out of range, an `end_hour` not after `start_hour` on one day, an `end_date` other than `date` or the day after it, a window across midnight, in `timezone` or at the location, longer than 24 hours, an unknown variable or strike type, thresholds that don't fit the strike type or the variable's range, a location outside NOAA MRMS coverage, an unknown time zone, a window that doesn't start and end on whole UTC hours, has already ended, or starts more than 365 days out, or an hour that a clock change skips or repeats in `timezone`. |
 	// | 409 | `weather_point_market_unavailable` | The request is valid but the market isn't offered: the variable isn't offered at that location, the market's grid cell is entirely over open water or outside US land, the window starts in less than 6 hours (15 minutes on demo), the market's window crosses midnight in the location's time zone where `max_window_days` is 1, or the location's time zone can't be determined. |
-	// | 429 | `weather_point_market_limit_exceeded` | A creation limit was reached: the daily limit on new weather markets for your account, or the limit on markets for one variable, location and window. Returning an existing market never counts toward your account's limit. Retrying at once doesn't help. |
+	// | 429 | `weather_point_market_limit_exceeded` | A creation limit was reached: the daily limit on new weather markets for your account, or the limit on markets for one variable, location, and window. Returning an existing market never counts toward your account's limit. Retrying at once doesn't help. |
 	// | 429 | `too_many_requests` | Your API rate limit. This endpoint is charged against your write budget. |
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -34646,7 +34646,7 @@ func (c *ClientWithResponses) CancelBlockTradeProposalWithResponse(ctx context.C
 
 // AcceptBlockTradeProposalWithBodyWithResponse Accept Block Trade Proposal
 //
-//	Endpoint for accepting a block trade proposal. The caller accepts as whichever side it is named on, and may book that side onto any of its own subaccounts, including one the proposal did not name. Without a subaccount, the side keeps the one the proposal named. A side that has already accepted may accept again to move to another subaccount until the trade executes. The trade executes once both sides have accepted. A proposal that is no longer pending returns 409, and a pending proposal past its expiration returns 400 with code `expired`.
+//	Endpoint for accepting a block trade proposal. The caller accepts as whichever side it is named on, and may book that side onto any of its own subaccounts, including one the proposal did not name. Without a subaccount, the side keeps the one the proposal named. A side that has already accepted may accept again to move to another subaccount until the trade executes. The trade executes once both sides have accepted. A proposal that is no longer pending returns 409, and a pending proposal past its expiration returns 400 with code `expired`. Before the trade executes, accepting or moving to another subaccount may return 400 with code `insufficient_balance`. A refused move leaves the previous acceptance in effect. Accepting reserves no funds, and execution checks both sides.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -34661,7 +34661,7 @@ func (c *ClientWithResponses) AcceptBlockTradeProposalWithBodyWithResponse(ctx c
 
 // AcceptBlockTradeProposalWithResponse Accept Block Trade Proposal
 //
-//	Endpoint for accepting a block trade proposal. The caller accepts as whichever side it is named on, and may book that side onto any of its own subaccounts, including one the proposal did not name. Without a subaccount, the side keeps the one the proposal named. A side that has already accepted may accept again to move to another subaccount until the trade executes. The trade executes once both sides have accepted. A proposal that is no longer pending returns 409, and a pending proposal past its expiration returns 400 with code `expired`.
+//	Endpoint for accepting a block trade proposal. The caller accepts as whichever side it is named on, and may book that side onto any of its own subaccounts, including one the proposal did not name. Without a subaccount, the side keeps the one the proposal named. A side that has already accepted may accept again to move to another subaccount until the trade executes. The trade executes once both sides have accepted. A proposal that is no longer pending returns 409, and a pending proposal past its expiration returns 400 with code `expired`. Before the trade executes, accepting or moving to another subaccount may return 400 with code `insufficient_balance`. A refused move leaves the previous acceptance in effect. Accepting reserves no funds, and execution checks both sides.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -34712,13 +34712,13 @@ func (c *ClientWithResponses) GetCommunicationsIDWithResponse(ctx context.Contex
 //
 // **Ordering.** Without `rfq_id`, quotes are listed most recently updated first, and the cursor continues in that order. With `rfq_id`, which requires an RFQ UUID, quotes are sorted on the RFQ's main side (`no` for a target-cost RFQ, `yes` otherwise): the best price first, then the earliest place in line at that price. That order holds within one response only. The cursor still continues by last-updated time rather than by price, so a following page can repeat quotes already returned and leave others out.
 //
-// **Complete ranked list.** Only a request sent with `rfq_id` and without a cursor, whose response returns no cursor, holds a complete ranked list, and it is complete for you and the filters you sent: the quotes visible to you that match the request's ownership, status and time filters, which need not be every quote on the RFQ.
+// **Complete ranked list.** Only a request sent with `rfq_id` and without a cursor, whose response returns no cursor, holds a complete ranked list, and it is complete for you and the filters you sent: the quotes visible to you that match the request's ownership, status, and time filters, which need not be every quote on the RFQ.
 //
 // - A maker sending `user_filter=self` on another user's RFQ receives only its own quotes.
 // - An open single quote on a child RFQ of a batch is listed for its maker but withheld from the batch's requester.
 // - Pass the RFQ ID exactly as it was returned to you. Another spelling of the same UUID, such as a different letter case, passes validation but can leave open quotes out.
 //
-// When that first response does return a cursor, do not follow it. Either repeat the request without a cursor and with a larger `limit`, or omit `rfq_id`, keep the same ownership, status and time filters, page through, and match quotes on their `rfq_id` field. Pass pagination cursors back unchanged.
+// When that first response does return a cursor, do not follow it. Either repeat the request without a cursor and with a larger `limit`, or omit `rfq_id`, keep the same ownership, status, and time filters, page through, and match quotes on their `rfq_id` field. Pass pagination cursors back unchanged.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -35260,7 +35260,7 @@ func (c *ClientWithResponses) ConfirmRFQQuoteWithResponse(ctx context.Context, r
 // Returns the cover market on whether a concert is called off,
 // creating it if it doesn't exist yet. A market is defined by the show
 // (`jambase_event_id`), the date it is scheduled for and the `cover`:
-// `postponed`, `cancelled` or `either`. The same request always returns
+// `postponed`, `cancelled`, or `either`. The same request always returns
 // the same market, so call this before sending an RFQ for a market you
 // haven't seen. `created` tells you whether the market is new.
 //
@@ -35318,7 +35318,7 @@ func (c *ClientWithResponses) CreateConcertCancellationMarketWithBodyWithRespons
 // Returns the cover market on whether a concert is called off,
 // creating it if it doesn't exist yet. A market is defined by the show
 // (`jambase_event_id`), the date it is scheduled for and the `cover`:
-// `postponed`, `cancelled` or `either`. The same request always returns
+// `postponed`, `cancelled`, or `either`. The same request always returns
 // the same market, so call this before sending an RFQ for a market you
 // haven't seen. `created` tells you whether the market is new.
 //
@@ -35446,7 +35446,7 @@ func (c *ClientWithResponses) SearchConcertsWithResponse(ctx context.Context, pa
 
 // GetDlpProgramsWithResponse Get DLP Programs
 //
-//	The public listing of the Designated Liquidity Provider (DLP) program, the one behind the DLP Rewards page: the programs taking bids, with their incentive period, the number of DLPs sought and when bidding closes; and the programs whose DLPs are selected and whose incentive period has not ended, with how many were selected. It carries no rates, makers or quoting requirements. It lists every program, in every category: the DLP Rewards page also leaves out the categories a visitor's website restriction blocks, and this endpoint does not, as `GET /incentive_programs` does not.
+//	The public listing of the Designated Liquidity Provider (DLP) program, the one behind the DLP Rewards page: the programs taking bids, with their incentive period, the number of DLPs sought and when bidding closes; and the programs whose DLPs are selected and whose incentive period has not ended, with how many were selected. It carries no rates, makers, or quoting requirements. It lists every program, in every category: the DLP Rewards page also leaves out the categories a visitor's website restriction blocks, and this endpoint does not, as `GET /incentive_programs` does not.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -35559,7 +35559,7 @@ func (c *ClientWithResponses) GetExchangeScheduleWithResponse(ctx context.Contex
 //
 // Endpoint for getting the exchange status.
 //
-// The top-level fields describe the default exchange index (0). Read the flags only from a 200 response. When the status of the default index cannot be read, the response is a 500, 503 or 504; its body can be an `ExchangeStatus` with `exchange_active` and `trading_active` set to `false`, or an error object, and in neither case does it mean the exchange is paused.
+// The top-level fields describe the default exchange index (0). Read the flags only from a 200 response. When the status of the default index cannot be read, the response is a 500, 503, or 504; its body can be an `ExchangeStatus` with `exchange_active` and `trading_active` set to `false`, or an error object, and in neither case does it mean the exchange is paused.
 //
 // In `exchange_index_statuses` on a 200 response, an index other than 0 whose status request failed or timed out is reported with all of its flags `false`. Read the status again before treating a single `false` reading for one index as a pause.
 //
@@ -35942,7 +35942,7 @@ func (c *ClientWithResponses) UpdateFCMEventContractDailyCapWithResponse(ctx con
 // Returns the cover market on whether a flight is canceled or
 // delayed, creating it if it doesn't exist yet. A market is defined by
 // the flight (`carrier`, `flight_number`, `departure_airport`,
-// `arrival_airport` and `scheduled_date`), the `cover` (`cancelled`,
+// `arrival_airport`, and `scheduled_date`), the `cover` (`cancelled`,
 // `delayed` or `either`) and, for `delayed` and `either`, the
 // `delay_basis` and `delay_minutes`. The same request always returns the
 // same market, so call this before sending an RFQ for a market you
@@ -36000,7 +36000,7 @@ func (c *ClientWithResponses) CreateFlightDisruptionMarketWithBodyWithResponse(c
 // Returns the cover market on whether a flight is canceled or
 // delayed, creating it if it doesn't exist yet. A market is defined by
 // the flight (`carrier`, `flight_number`, `departure_airport`,
-// `arrival_airport` and `scheduled_date`), the `cover` (`cancelled`,
+// `arrival_airport`, and `scheduled_date`), the `cover` (`cancelled`,
 // `delayed` or `either`) and, for `delayed` and `either`, the
 // `delay_basis` and `delay_minutes`. The same request always returns the
 // same market, so call this before sending an RFQ for a market you
@@ -36466,7 +36466,7 @@ func (c *ClientWithResponses) GetTradesWithResponse(ctx context.Context, params 
 
 // GetMarketWithResponse Get Market
 //
-//	Endpoint for getting data about a specific market by its ticker. A market represents a specific binary outcome within an event that users can trade on (e.g., "Will candidate X win?"). Markets have yes/no positions, current prices, volume, and settlement rules. The response is cached for a short time, so prices, sizes and `status` can lag the exchange by a few seconds; use the WebSocket API when you need current state.
+//	Endpoint for getting data about a specific market by its ticker. A market represents a specific binary outcome within an event that users can trade on (e.g., "Will candidate X win?"). Markets have yes/no positions, current prices, volume, and settlement rules. The response is cached for a short time, so prices, sizes, and `status` can lag the exchange by a few seconds; use the WebSocket API when you need current state.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -36556,7 +36556,7 @@ func (c *ClientWithResponses) GetMultivariateEventCollectionWithResponse(ctx con
 
 // CreateMarketInMultivariateEventCollectionWithBodyWithResponse Create Market In Multivariate Event Collection
 //
-// Endpoint for creating an individual market in a multivariate event collection. This endpoint must be hit at least once before a combo market can be quoted or traded. If the same legs were created before, it returns the existing market, which does not count toward the limit; the legs are still validated again, so a selection that worked before can later be rejected. On the production API, the standard limit is 5000 new markets per user per rolling 7 days, counted both across all collections and within each collection; over either limit the endpoint returns 429 `too_many_requests` until earlier creations pass the 7-day mark. Ordinary request-rate limiting returns the same status and code. A leg selection that cannot be combined returns 400 with `code` `conflicting_leg_outcomes`, `duplicated_legs` or `invalid_market_combination`.
+// Endpoint for creating an individual market in a multivariate event collection. This endpoint must be hit at least once before a combo market can be quoted or traded. If the same legs were created before, it returns the existing market, which does not count toward the limit; the legs are still validated again, so a selection that worked before can later be rejected. On the production API, the standard limit is 5000 new markets per user per rolling 7 days, counted both across all collections and within each collection; over either limit the endpoint returns 429 `too_many_requests` until earlier creations pass the 7-day mark. Ordinary request-rate limiting returns the same status and code. A leg selection that cannot be combined returns 400 with `code` `conflicting_leg_outcomes`, `duplicated_legs`, or `invalid_market_combination`.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -36571,7 +36571,7 @@ func (c *ClientWithResponses) CreateMarketInMultivariateEventCollectionWithBodyW
 
 // CreateMarketInMultivariateEventCollectionWithResponse Create Market In Multivariate Event Collection
 //
-// Endpoint for creating an individual market in a multivariate event collection. This endpoint must be hit at least once before a combo market can be quoted or traded. If the same legs were created before, it returns the existing market, which does not count toward the limit; the legs are still validated again, so a selection that worked before can later be rejected. On the production API, the standard limit is 5000 new markets per user per rolling 7 days, counted both across all collections and within each collection; over either limit the endpoint returns 429 `too_many_requests` until earlier creations pass the 7-day mark. Ordinary request-rate limiting returns the same status and code. A leg selection that cannot be combined returns 400 with `code` `conflicting_leg_outcomes`, `duplicated_legs` or `invalid_market_combination`.
+// Endpoint for creating an individual market in a multivariate event collection. This endpoint must be hit at least once before a combo market can be quoted or traded. If the same legs were created before, it returns the existing market, which does not count toward the limit; the legs are still validated again, so a selection that worked before can later be rejected. On the production API, the standard limit is 5000 new markets per user per rolling 7 days, counted both across all collections and within each collection; over either limit the endpoint returns 429 `too_many_requests` until earlier creations pass the 7-day mark. Ordinary request-rate limiting returns the same status and code. A leg selection that cannot be combined returns 400 with `code` `conflicting_leg_outcomes`, `duplicated_legs`, or `invalid_market_combination`.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -36651,7 +36651,7 @@ func (c *ClientWithResponses) CancelAllOrdersWithResponse(ctx context.Context, p
 
 // CreateOrderV2WithBodyWithResponse Create Order (V2)
 //
-// Endpoint for submitting event-market orders using the V2 request/response shape (single-book `bid`/`ask` side and fixed-point dollar prices). The legacy `/portfolio/orders` write endpoints (create, cancel, amend, decrease and their batch forms) have been removed and now return `410 Gone` with code `deprecated_v1_order_endpoint`; use this path instead. A `201` means the order was accepted, not that it is resting: check `remaining_count`. See [Order Errors](/getting_started/order_errors) for the error codes this endpoint returns.
+// Endpoint for submitting event-market orders using the V2 request/response shape (single-book `bid`/`ask` side and fixed-point dollar prices). The legacy `/portfolio/orders` write endpoints (create, cancel, amend, decrease, and their batch forms) have been removed and now return `410 Gone` with code `deprecated_v1_order_endpoint`; use this path instead. A `201` means the order was accepted, not that it is resting: check `remaining_count`. See [Order Errors](/getting_started/order_errors) for the error codes this endpoint returns.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -36666,7 +36666,7 @@ func (c *ClientWithResponses) CreateOrderV2WithBodyWithResponse(ctx context.Cont
 
 // CreateOrderV2WithResponse Create Order (V2)
 //
-// Endpoint for submitting event-market orders using the V2 request/response shape (single-book `bid`/`ask` side and fixed-point dollar prices). The legacy `/portfolio/orders` write endpoints (create, cancel, amend, decrease and their batch forms) have been removed and now return `410 Gone` with code `deprecated_v1_order_endpoint`; use this path instead. A `201` means the order was accepted, not that it is resting: check `remaining_count`. See [Order Errors](/getting_started/order_errors) for the error codes this endpoint returns.
+// Endpoint for submitting event-market orders using the V2 request/response shape (single-book `bid`/`ask` side and fixed-point dollar prices). The legacy `/portfolio/orders` write endpoints (create, cancel, amend, decrease, and their batch forms) have been removed and now return `410 Gone` with code `deprecated_v1_order_endpoint`; use this path instead. A `201` means the order was accepted, not that it is resting: check `remaining_count`. See [Order Errors](/getting_started/order_errors) for the error codes this endpoint returns.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -37185,7 +37185,7 @@ func (c *ClientWithResponses) GetOrderQueuePositionsWithResponse(ctx context.Con
 
 // GetOrderWithResponse Get Order
 //
-//	Endpoint for getting a single order. Order reads are updated asynchronously after the matching engine processes a write, so an order created, amended or cancelled moments ago can briefly return `404 not_found` or its previous state. The response of the write itself is the only immediate result; the `user_orders` WebSocket channel is also asynchronous and is the stream to wait on for updates.
+//	Endpoint for getting a single order. Order reads are updated asynchronously after the matching engine processes a write, so an order created, amended, or cancelled moments ago can briefly return `404 not_found` or its previous state. The response of the write itself is the only immediate result; the `user_orders` WebSocket channel is also asynchronous and is the stream to wait on for updates.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -37219,7 +37219,7 @@ func (c *ClientWithResponses) GetOrderQueuePositionWithResponse(ctx context.Cont
 //
 // Set `settlement_status=settled` for unarchived settled positions or `all` for both states. These results paginate by event ticker; cursors are specific to settlement status. Archived positions are available via `GET /historical/positions`.
 //
-// Use `count_filter=position` for non-zero net holdings, including closed, unsettled markets. Without a count filter, results may include fully exited positions with trading history, realized P&L or fees.
+// Use `count_filter=position` for non-zero net holdings, including closed, unsettled markets. Without a count filter, results may include fully exited positions with trading history, realized P&L, or fees.
 //
 // Pages are counted in events: `limit` caps the number of `event_positions` entries, and every market position of those events that matches the other filters is returned, so `market_positions` can hold more than `limit` entries. Each `event_positions` entry aggregates the event's market positions that match the other filters, such as `count_filter` and `settlement_status`, rather than everything ever traded in the event. `ticker` then narrows `market_positions` to that market without changing the `event_positions` entry: with `count_filter=position`, for example, the event totals leave out the fees and realized P&L of markets in the event that have been fully exited.
 //
@@ -37644,7 +37644,7 @@ func (c *ClientWithResponses) GetEventForecastPercentilesHistoryWithResponse(ctx
 
 // GetMarketCandlesticksWithResponse Get Market Candlesticks
 //
-// Endpoint for getting candlestick (open, high, low, close) data for a market. `period_interval` sets the length of each candlestick in minutes: 1 (1 minute), 60 (1 hour) or 1440 (1 day).
+// Endpoint for getting candlestick (open, high, low, close) data for a market. `period_interval` sets the length of each candlestick in minutes: 1 (1 minute), 60 (1 hour), or 1440 (1 day).
 // Candlesticks for markets that settled before the historical cutoff are only available via `GET /historical/markets/{ticker}/candlesticks`. See [Historical Data](https://docs.kalshi.com/getting_started/historical_data) for details.
 //
 // One request can span at most 5,000 periods. If the minutes between `start_ts` and `end_ts` divided by `period_interval` exceed 5,000, the request is rejected with 400 `bad_request` and the `details` field gives the requested and maximum counts. For example, 1-minute candlesticks are limited to about 3.5 days per request; split a longer range into several requests. `start_ts` and `end_ts` must be in seconds; millisecond values are rejected with 400 `bad_request`.
@@ -37664,7 +37664,7 @@ func (c *ClientWithResponses) GetMarketCandlesticksWithResponse(ctx context.Cont
 
 // GetStructuredTargetsWithResponse Get Structured Targets
 //
-// Endpoint for listing structured targets, with optional filters by ID, type and competition. Without `ids`, results are paginated: `page_size` sets the page size (max 2000, default 100), and the response `cursor` is passed back as `cursor` to get the next page. With `ids`, every matching target is returned in one response with no `cursor`, and `type`, `competition`, `page_size` and `cursor` are not applied.
+// Endpoint for listing structured targets, with optional filters by ID, type and competition. Without `ids`, results are paginated: `page_size` sets the page size (max 2000, default 100), and the response `cursor` is passed back as `cursor` to get the next page. With `ids`, every matching target is returned in one response with no `cursor`, and `type`, `competition`, `page_size`, and `cursor` are not applied.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -37749,9 +37749,9 @@ func (c *ClientWithResponses) GetStructuredTargetWithResponse(ctx context.Contex
 // | --- | --- | --- |
 // | 400 | `bad_request` | The body isn't valid JSON, or a field has the wrong type. |
 // | 400 | `missing_parameters` | A required field is missing or empty. |
-// | 400 | `invalid_parameters` | A field is present but unusable, or the request can't define a market: a latitude or hour out of range, an `end_hour` not after `start_hour` on one day, an `end_date` other than `date` or the day after it, a window across midnight, in `timezone` or at the location, longer than 24 hours, an unknown variable or strike type, thresholds that don't fit the strike type or the variable's range, a location outside NOAA MRMS coverage, an unknown time zone, a window that doesn't start and end on whole UTC hours, has already ended or starts more than 365 days out, or an hour that a clock change skips or repeats in `timezone`. |
+// | 400 | `invalid_parameters` | A field is present but unusable, or the request can't define a market: a latitude or hour out of range, an `end_hour` not after `start_hour` on one day, an `end_date` other than `date` or the day after it, a window across midnight, in `timezone` or at the location, longer than 24 hours, an unknown variable or strike type, thresholds that don't fit the strike type or the variable's range, a location outside NOAA MRMS coverage, an unknown time zone, a window that doesn't start and end on whole UTC hours, has already ended, or starts more than 365 days out, or an hour that a clock change skips or repeats in `timezone`. |
 // | 409 | `weather_point_market_unavailable` | The request is valid but the market isn't offered: the variable isn't offered at that location, the market's grid cell is entirely over open water or outside US land, the window starts in less than 6 hours (15 minutes on demo), the market's window crosses midnight in the location's time zone where `max_window_days` is 1, or the location's time zone can't be determined. |
-// | 429 | `weather_point_market_limit_exceeded` | A creation limit was reached: the daily limit on new weather markets for your account, or the limit on markets for one variable, location and window. Returning an existing market never counts toward your account's limit. Retrying at once doesn't help. |
+// | 429 | `weather_point_market_limit_exceeded` | A creation limit was reached: the daily limit on new weather markets for your account, or the limit on markets for one variable, location, and window. Returning an existing market never counts toward your account's limit. Retrying at once doesn't help. |
 // | 429 | `too_many_requests` | Your API rate limit. This endpoint is charged against your write budget. |
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -37822,9 +37822,9 @@ func (c *ClientWithResponses) CreateWeatherPointMarketWithBodyWithResponse(ctx c
 // | --- | --- | --- |
 // | 400 | `bad_request` | The body isn't valid JSON, or a field has the wrong type. |
 // | 400 | `missing_parameters` | A required field is missing or empty. |
-// | 400 | `invalid_parameters` | A field is present but unusable, or the request can't define a market: a latitude or hour out of range, an `end_hour` not after `start_hour` on one day, an `end_date` other than `date` or the day after it, a window across midnight, in `timezone` or at the location, longer than 24 hours, an unknown variable or strike type, thresholds that don't fit the strike type or the variable's range, a location outside NOAA MRMS coverage, an unknown time zone, a window that doesn't start and end on whole UTC hours, has already ended or starts more than 365 days out, or an hour that a clock change skips or repeats in `timezone`. |
+// | 400 | `invalid_parameters` | A field is present but unusable, or the request can't define a market: a latitude or hour out of range, an `end_hour` not after `start_hour` on one day, an `end_date` other than `date` or the day after it, a window across midnight, in `timezone` or at the location, longer than 24 hours, an unknown variable or strike type, thresholds that don't fit the strike type or the variable's range, a location outside NOAA MRMS coverage, an unknown time zone, a window that doesn't start and end on whole UTC hours, has already ended, or starts more than 365 days out, or an hour that a clock change skips or repeats in `timezone`. |
 // | 409 | `weather_point_market_unavailable` | The request is valid but the market isn't offered: the variable isn't offered at that location, the market's grid cell is entirely over open water or outside US land, the window starts in less than 6 hours (15 minutes on demo), the market's window crosses midnight in the location's time zone where `max_window_days` is 1, or the location's time zone can't be determined. |
-// | 429 | `weather_point_market_limit_exceeded` | A creation limit was reached: the daily limit on new weather markets for your account, or the limit on markets for one variable, location and window. Returning an existing market never counts toward your account's limit. Retrying at once doesn't help. |
+// | 429 | `weather_point_market_limit_exceeded` | A creation limit was reached: the daily limit on new weather markets for your account, or the limit on markets for one variable, location, and window. Returning an existing market never counts toward your account's limit. Retrying at once doesn't help. |
 // | 429 | `too_many_requests` | Your API rate limit. This endpoint is charged against your write budget. |
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
