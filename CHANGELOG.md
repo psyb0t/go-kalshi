@@ -2,6 +2,15 @@
 
 All notable changes per release. Versions follow [semver](https://semver.org).
 
+## v0.19.0, 2026-12-22
+
+- Breaking: the `perpsws.Handler` interface gains `HandleIndicativeOpeningPrice(ctx, MarginIndicativeOpeningPricePayload)` and `HandleAuction(ctx, MarginAuctionPayload)`. Handlers that do not embed `UnimplementedHandler` must add both methods. `UnimplementedHandler` implements both and ignores the messages.
+- Adds the perps `indicative_opening_price` and `auction` messages for pre-open opening auctions, with `MessageIndicativeOpeningPrice`, `MessageAuction`, `MarginIndicativeOpeningPricePayload`, `MarginIndicativeOpeningPricePayloadMsg`, `MarginAuctionPayload` and `MarginAuctionPayloadMsg`. `Dispatch` routes both to the handler.
+- Adds the `auction` channel: `AuctionAddressTemplate` and `SubscribeCommandPayloadParamsChannelsItemAuction`.
+- Adds `DepositTypePoints` ("points") to `DepositType`. `DepositType.Valid` accepts it.
+- Doc comments: the `CreateRFQBatch` family documents that a batch can cost more tokens than the Write bucket holds and then gets 403 `rfq_cost_exceeds_limit`. Perps `fill` docs describe opening auction fills.
+- Migration: embed `perpsws.UnimplementedHandler` in your handler, or add the two new methods.
+
 ## v0.18.6, 2026-12-22
 
 - Doc comments only. The regenerated spec text adds a serial comma before "and" or "or" in lists, for example on `ApiKey.FcmSubtraderId`, `CreateApiKeyRequest.FcmSubtraderId`, `ConcertMarket` and the concert cancellation market request and response types, and on the REST client endpoint docs in `client.gen.go`.

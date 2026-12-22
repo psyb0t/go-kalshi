@@ -34,7 +34,7 @@ const (
 // **One subscription per channel:** a connection holds at most one subscription to each channel. A `subscribe` naming a channel
 // you are already subscribed to does not create a second subscription or return `subscribed`. It is applied to the existing `sid`:
 // on channels with a market filter it adds the listed markets and returns `ok`, or returns an `error`. An empty filter means all
-// markets, so on a `trade`, `fill`, `user_orders`, or `corporate_actions` subscription created without a market filter the listed markets
+// markets, so on a `trade`, `auction`, `fill`, `user_orders`, or `corporate_actions` subscription created without a market filter the listed markets
 // become its filter and it stops receiving the others. A `ticker` subscription created without a market filter cannot be narrowed
 // this way: the repeated `subscribe`, like `update_subscription`, returns error code 13, so `unsubscribe`, wait for `unsubscribed`, then `subscribe` again
 // naming the markets. `orderbook_delta` always has a market filter. To change other parameters, `unsubscribe`, wait for `unsubscribed`, then `subscribe` again.
@@ -151,9 +151,31 @@ const TickerAddressTemplate = "ticker"
 // - an empty market filter means all markets, so adding markets to a subscription created without a filter narrows it: after `add_markets`, or a repeated `subscribe` naming markets, it receives only those markets. Removing the last market with `delete_markets` removes the filter, and the subscription receives trades in every market again
 const TradeAddressTemplate = "trade"
 
+// AuctionAddressTemplate is the address of the Auction channel.
+//
+// The indicative opening price of a market in a pre-open session that accepts crossing orders,
+// and the result of its opening auction.
+//
+// `indicative_opening_price` is sent when the price or quantity at which the resting orders
+// would trade if the auction ran now changes. A `count` of "0.00" with no price means there is
+// no indicative opening price. `auction` is sent once when an opening auction trades: every
+// order it fills trades at `price`, and `count` is the total quantity traded.
+// Auction trades are not sent on `trade`.
+//
+// Requirements:
+// - no additional channel-level auth beyond the authenticated WebSocket connection
+// - market specification optional via `market_ticker` or `market_tickers`
+// - no snapshot on subscribe
+// - supports `update_subscription` with `add_markets` and `delete_markets`
+// - a repeated `subscribe` or an `update_subscription` without `market_ticker`/`market_tickers` returns error code 14
+// - an empty market filter means all markets, so adding markets to a subscription created without a filter narrows it: after `add_markets`, or a repeated `subscribe` naming markets, it receives only those markets. Removing the last market with `delete_markets` removes the filter, and the subscription receives every market again
+const AuctionAddressTemplate = "auction"
+
 // FillAddressTemplate is the address of the Fill channel.
 //
 // Private fill notifications for the authenticated user on the margin exchange. `side` is `bid` when you bought and `ask` when you sold.
+//
+// In an opening auction, your order gets one `fill` per opposing order it trades against. Both sides share a `trade_id` and have `is_taker` set to true.
 //
 // Requirements:
 // - authenticated connection
@@ -353,6 +375,7 @@ const (
 	SubscribeCommandPayloadParamsChannelsItemOrderbookDelta    SubscribeCommandPayloadParamsChannelsItem = "orderbook_delta"
 	SubscribeCommandPayloadParamsChannelsItemTicker            SubscribeCommandPayloadParamsChannelsItem = "ticker"
 	SubscribeCommandPayloadParamsChannelsItemTrade             SubscribeCommandPayloadParamsChannelsItem = "trade"
+	SubscribeCommandPayloadParamsChannelsItemAuction           SubscribeCommandPayloadParamsChannelsItem = "auction"
 	SubscribeCommandPayloadParamsChannelsItemFill              SubscribeCommandPayloadParamsChannelsItem = "fill"
 	SubscribeCommandPayloadParamsChannelsItemUserOrders        SubscribeCommandPayloadParamsChannelsItem = "user_orders"
 	SubscribeCommandPayloadParamsChannelsItemOrderGroupUpdates SubscribeCommandPayloadParamsChannelsItem = "order_group_updates"
@@ -364,7 +387,7 @@ const (
 // Validate reports whether v is one of the values the schema lists.
 func (v SubscribeCommandPayloadParamsChannelsItem) Validate() error {
 	switch v {
-	case SubscribeCommandPayloadParamsChannelsItemOrderbookDelta, SubscribeCommandPayloadParamsChannelsItemTicker, SubscribeCommandPayloadParamsChannelsItemTrade, SubscribeCommandPayloadParamsChannelsItemFill, SubscribeCommandPayloadParamsChannelsItemUserOrders, SubscribeCommandPayloadParamsChannelsItemOrderGroupUpdates, SubscribeCommandPayloadParamsChannelsItemCorporateActions, SubscribeCommandPayloadParamsChannelsItemMarketLifecycleV2, SubscribeCommandPayloadParamsChannelsItemExchangeStatus:
+	case SubscribeCommandPayloadParamsChannelsItemOrderbookDelta, SubscribeCommandPayloadParamsChannelsItemTicker, SubscribeCommandPayloadParamsChannelsItemTrade, SubscribeCommandPayloadParamsChannelsItemAuction, SubscribeCommandPayloadParamsChannelsItemFill, SubscribeCommandPayloadParamsChannelsItemUserOrders, SubscribeCommandPayloadParamsChannelsItemOrderGroupUpdates, SubscribeCommandPayloadParamsChannelsItemCorporateActions, SubscribeCommandPayloadParamsChannelsItemMarketLifecycleV2, SubscribeCommandPayloadParamsChannelsItemExchangeStatus:
 		return nil
 	}
 
@@ -2077,9 +2100,9 @@ type MarginMarketLifecycleV2PayloadMsg struct {
 	// Unique market identifier
 	MarketTicker MarketTicker                               `json:"market_ticker"`
 	EventType    MarginMarketLifecycleV2PayloadMsgEventType `json:"event_type"`
-	// Whether trading on the market is paused, because it is halted, outside its trading hours, waiting for its first open or past its close time.
+	// Whether trading on the market is paused, because it is halted, outside its trading hours, waiting for its first open, in a pre-open session, or past its close time.
 	IsDeactivated bool `json:"is_deactivated"`
-	// Whether the market is in a pre-open session while it is halted, outside its trading hours, or waiting for its first open, when non-crossing limit orders that can rest, with or without an expiration, can be placed, amended, and canceled but nothing executes. `is_deactivated` is true throughout. False once the market's close time has passed.
+	// Whether the market is in a pre-open session. During the session, non-crossing limit orders that can rest, with or without an expiration, can be placed, amended, and canceled but nothing executes. The session continues if trading hours open before it ends. `is_deactivated` is true throughout. False once the market's close time has passed.
 	IsPreOpen bool `json:"is_pre_open"`
 	// The pre-open session the market is in. Present while `is_pre_open` is true and omitted otherwise.
 	PreOpen *MarginMarketPreOpen `json:"pre_open,omitempty"`
@@ -2604,6 +2627,236 @@ func (v MarginTradePayloadMsg) Validate() error {
 	if err := v.TakerSide.Validate(); err != nil {
 		return ctxerrors.Wrap(err, "taker_side")
 	}
+
+	return nil
+}
+
+type MarginIndicativeOpeningPricePayload struct {
+	Type string `json:"type"`
+	// Server-generated subscription identifier (sid) used to identify the channel
+	Sid SubscriptionID `json:"sid"`
+	// Sequential number that should be checked if you want to guarantee you received all the messages. Used for snapshot/delta consistency.
+	// Each subscription (`sid`) has its own sequence, starting at 1 and increasing by 1 with every message that carries `seq`.
+	// On channels whose data messages carry `seq`, `ok` and `error` responses sent on that `sid` also take a sequence number.
+	// `ticker`, `fill`, and `user_orders` data messages carry no `seq`; on every channel the final `unsubscribed` does.
+	Seq SequenceNumber                         `json:"seq"`
+	Msg MarginIndicativeOpeningPricePayloadMsg `json:"msg"`
+	// Unix timestamp in milliseconds when Kalshi queued this message at the network layer.
+	SendingTsMs *SendingTimestampMs `json:"sending_ts_ms,omitempty"`
+}
+
+// UnmarshalJSON decodes MarginIndicativeOpeningPricePayload strictly. Required properties must be
+// present and the decoded value must pass Validate.
+func (v *MarginIndicativeOpeningPricePayload) UnmarshalJSON(data []byte) error {
+	members, err := asyncapirt.DecodeObject(data, "MarginIndicativeOpeningPricePayload")
+	if err != nil {
+		return err
+	}
+
+	if err := asyncapirt.RequireKeys("MarginIndicativeOpeningPricePayload", members, "type", "sid", "seq", "msg"); err != nil {
+		return err
+	}
+
+	type plain MarginIndicativeOpeningPricePayload
+
+	var decoded plain
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return asyncapirt.DecodeError("MarginIndicativeOpeningPricePayload", err)
+	}
+
+	*v = MarginIndicativeOpeningPricePayload(decoded)
+
+	if _, ok := members["type"]; ok {
+		if err := asyncapirt.CheckConst("MarginIndicativeOpeningPricePayload.type", v.Type, "indicative_opening_price"); err != nil {
+			return err
+		}
+	}
+
+	return v.Validate()
+}
+
+// MarshalJSON encodes MarginIndicativeOpeningPricePayload with its const properties filled in.
+func (v MarginIndicativeOpeningPricePayload) MarshalJSON() ([]byte, error) {
+	type plain MarginIndicativeOpeningPricePayload
+
+	encoded := plain(v)
+	encoded.Type = "indicative_opening_price"
+
+	data, err := json.Marshal(encoded)
+	if err != nil {
+		return nil, ctxerrors.Wrapf(commerr.ErrInvalidValue, "MarginIndicativeOpeningPricePayload: %v", err)
+	}
+
+	return data, nil
+}
+
+// Validate checks the constraints the schema declares for MarginIndicativeOpeningPricePayload.
+func (v MarginIndicativeOpeningPricePayload) Validate() error {
+	if err := asyncapirt.CheckMinimum("sid", float64(v.Sid), 1); err != nil {
+		return err
+	}
+	if err := asyncapirt.CheckMinimum("seq", float64(v.Seq), 1); err != nil {
+		return err
+	}
+	if err := v.Msg.Validate(); err != nil {
+		return ctxerrors.Wrap(err, "msg")
+	}
+
+	return nil
+}
+
+type MarginIndicativeOpeningPricePayloadMsg struct {
+	// Unique market identifier
+	MarketTicker MarketTicker `json:"market_ticker"`
+	// Price in US dollars at which the resting orders would trade. Omitted when there is none.
+	IndicativeOpeningPrice *string `json:"indicative_opening_price,omitempty"`
+	// Quantity that would trade at that price. "0.00" when there is no indicative opening price.
+	Count string `json:"count"`
+	// Unix timestamp in milliseconds.
+	TsMs int64 `json:"ts_ms"`
+}
+
+// UnmarshalJSON decodes MarginIndicativeOpeningPricePayloadMsg strictly. Required properties must be
+// present and the decoded value must pass Validate.
+func (v *MarginIndicativeOpeningPricePayloadMsg) UnmarshalJSON(data []byte) error {
+	members, err := asyncapirt.DecodeObject(data, "MarginIndicativeOpeningPricePayloadMsg")
+	if err != nil {
+		return err
+	}
+
+	if err := asyncapirt.RequireKeys("MarginIndicativeOpeningPricePayloadMsg", members, "market_ticker", "count", "ts_ms"); err != nil {
+		return err
+	}
+
+	type plain MarginIndicativeOpeningPricePayloadMsg
+
+	var decoded plain
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return asyncapirt.DecodeError("MarginIndicativeOpeningPricePayloadMsg", err)
+	}
+
+	*v = MarginIndicativeOpeningPricePayloadMsg(decoded)
+
+	return v.Validate()
+}
+
+// Validate checks the constraints the schema declares for MarginIndicativeOpeningPricePayloadMsg.
+func (v MarginIndicativeOpeningPricePayloadMsg) Validate() error {
+
+	return nil
+}
+
+type MarginAuctionPayload struct {
+	Type string `json:"type"`
+	// Server-generated subscription identifier (sid) used to identify the channel
+	Sid SubscriptionID `json:"sid"`
+	// Sequential number that should be checked if you want to guarantee you received all the messages. Used for snapshot/delta consistency.
+	// Each subscription (`sid`) has its own sequence, starting at 1 and increasing by 1 with every message that carries `seq`.
+	// On channels whose data messages carry `seq`, `ok` and `error` responses sent on that `sid` also take a sequence number.
+	// `ticker`, `fill`, and `user_orders` data messages carry no `seq`; on every channel the final `unsubscribed` does.
+	Seq SequenceNumber          `json:"seq"`
+	Msg MarginAuctionPayloadMsg `json:"msg"`
+	// Unix timestamp in milliseconds when Kalshi queued this message at the network layer.
+	SendingTsMs *SendingTimestampMs `json:"sending_ts_ms,omitempty"`
+}
+
+// UnmarshalJSON decodes MarginAuctionPayload strictly. Required properties must be
+// present and the decoded value must pass Validate.
+func (v *MarginAuctionPayload) UnmarshalJSON(data []byte) error {
+	members, err := asyncapirt.DecodeObject(data, "MarginAuctionPayload")
+	if err != nil {
+		return err
+	}
+
+	if err := asyncapirt.RequireKeys("MarginAuctionPayload", members, "type", "sid", "seq", "msg"); err != nil {
+		return err
+	}
+
+	type plain MarginAuctionPayload
+
+	var decoded plain
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return asyncapirt.DecodeError("MarginAuctionPayload", err)
+	}
+
+	*v = MarginAuctionPayload(decoded)
+
+	if _, ok := members["type"]; ok {
+		if err := asyncapirt.CheckConst("MarginAuctionPayload.type", v.Type, "auction"); err != nil {
+			return err
+		}
+	}
+
+	return v.Validate()
+}
+
+// MarshalJSON encodes MarginAuctionPayload with its const properties filled in.
+func (v MarginAuctionPayload) MarshalJSON() ([]byte, error) {
+	type plain MarginAuctionPayload
+
+	encoded := plain(v)
+	encoded.Type = "auction"
+
+	data, err := json.Marshal(encoded)
+	if err != nil {
+		return nil, ctxerrors.Wrapf(commerr.ErrInvalidValue, "MarginAuctionPayload: %v", err)
+	}
+
+	return data, nil
+}
+
+// Validate checks the constraints the schema declares for MarginAuctionPayload.
+func (v MarginAuctionPayload) Validate() error {
+	if err := asyncapirt.CheckMinimum("sid", float64(v.Sid), 1); err != nil {
+		return err
+	}
+	if err := asyncapirt.CheckMinimum("seq", float64(v.Seq), 1); err != nil {
+		return err
+	}
+	if err := v.Msg.Validate(); err != nil {
+		return ctxerrors.Wrap(err, "msg")
+	}
+
+	return nil
+}
+
+type MarginAuctionPayloadMsg struct {
+	// Unique market identifier
+	MarketTicker MarketTicker `json:"market_ticker"`
+	// Price in US dollars at which every order filled by the auction traded.
+	Price string `json:"price"`
+	// Total quantity traded in the auction.
+	Count string `json:"count"`
+	// Unix timestamp in milliseconds.
+	TsMs int64 `json:"ts_ms"`
+}
+
+// UnmarshalJSON decodes MarginAuctionPayloadMsg strictly. Required properties must be
+// present and the decoded value must pass Validate.
+func (v *MarginAuctionPayloadMsg) UnmarshalJSON(data []byte) error {
+	members, err := asyncapirt.DecodeObject(data, "MarginAuctionPayloadMsg")
+	if err != nil {
+		return err
+	}
+
+	if err := asyncapirt.RequireKeys("MarginAuctionPayloadMsg", members, "market_ticker", "price", "count", "ts_ms"); err != nil {
+		return err
+	}
+
+	type plain MarginAuctionPayloadMsg
+
+	var decoded plain
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return asyncapirt.DecodeError("MarginAuctionPayloadMsg", err)
+	}
+
+	*v = MarginAuctionPayloadMsg(decoded)
+
+	return v.Validate()
+}
+
+// Validate checks the constraints the schema declares for MarginAuctionPayloadMsg.
+func (v MarginAuctionPayloadMsg) Validate() error {
 
 	return nil
 }
@@ -3327,6 +3580,14 @@ const (
 	// Payload: MarginTradePayload.
 	// Content type: application/json.
 	MessageTrade = "trade"
+	// Price and quantity at which the opening auction would trade if it ran now
+	// Payload: MarginIndicativeOpeningPricePayload.
+	// Content type: application/json.
+	MessageIndicativeOpeningPrice = "indicative_opening_price"
+	// Price and total quantity traded in an opening auction
+	// Payload: MarginAuctionPayload.
+	// Content type: application/json.
+	MessageAuction = "auction"
 	// Private margin fill information for the authenticated user
 	// Payload: MarginFillPayload.
 	// Content type: application/json.
@@ -3544,6 +3805,34 @@ var receivedMessages = []asyncapirt.Candidate{
 		},
 	},
 	{
+		Name: MessageIndicativeOpeningPrice,
+		Matchers: []asyncapirt.Matcher{
+			{Pointer: "/type", Value: "\"indicative_opening_price\""},
+		},
+		Decode: func(data []byte) (any, error) {
+			var payload MarginIndicativeOpeningPricePayload
+			if err := asyncapirt.UnmarshalStrict(data, &payload); err != nil {
+				return nil, err
+			}
+
+			return payload, nil
+		},
+	},
+	{
+		Name: MessageAuction,
+		Matchers: []asyncapirt.Matcher{
+			{Pointer: "/type", Value: "\"auction\""},
+		},
+		Decode: func(data []byte) (any, error) {
+			var payload MarginAuctionPayload
+			if err := asyncapirt.UnmarshalStrict(data, &payload); err != nil {
+				return nil, err
+			}
+
+			return payload, nil
+		},
+	},
+	{
 		Name: MessageFill,
 		Matchers: []asyncapirt.Matcher{
 			{Pointer: "/type", Value: "\"fill\""},
@@ -3658,6 +3947,14 @@ type Handler interface {
 	// Payload: MarginTradePayload.
 	// Content type: application/json.
 	HandleTrade(ctx context.Context, payload MarginTradePayload) error
+	// Price and quantity at which the opening auction would trade if it ran now
+	// Payload: MarginIndicativeOpeningPricePayload.
+	// Content type: application/json.
+	HandleIndicativeOpeningPrice(ctx context.Context, payload MarginIndicativeOpeningPricePayload) error
+	// Price and total quantity traded in an opening auction
+	// Payload: MarginAuctionPayload.
+	// Content type: application/json.
+	HandleAuction(ctx context.Context, payload MarginAuctionPayload) error
 	// Private margin fill information for the authenticated user
 	// Payload: MarginFillPayload.
 	// Content type: application/json.
@@ -3746,6 +4043,16 @@ func (UnimplementedHandler) HandleTicker(context.Context, MarginTickerPayload) e
 
 // HandleTrade ignores the message.
 func (UnimplementedHandler) HandleTrade(context.Context, MarginTradePayload) error {
+	return nil
+}
+
+// HandleIndicativeOpeningPrice ignores the message.
+func (UnimplementedHandler) HandleIndicativeOpeningPrice(context.Context, MarginIndicativeOpeningPricePayload) error {
+	return nil
+}
+
+// HandleAuction ignores the message.
+func (UnimplementedHandler) HandleAuction(context.Context, MarginAuctionPayload) error {
 	return nil
 }
 
@@ -3929,6 +4236,28 @@ func Dispatch(ctx context.Context, handler Handler, message ReceivedMessage) err
 		}
 
 		if err := handler.HandleTrade(ctx, payload); err != nil {
+			return ctxerrors.Wrapf(err, "handle %s", message.Name)
+		}
+
+		return nil
+	case MessageIndicativeOpeningPrice:
+		payload, ok := message.Payload.(MarginIndicativeOpeningPricePayload)
+		if !ok {
+			return ctxerrors.Wrapf(commerr.ErrInvalidValue, "%s payload is %T", message.Name, message.Payload)
+		}
+
+		if err := handler.HandleIndicativeOpeningPrice(ctx, payload); err != nil {
+			return ctxerrors.Wrapf(err, "handle %s", message.Name)
+		}
+
+		return nil
+	case MessageAuction:
+		payload, ok := message.Payload.(MarginAuctionPayload)
+		if !ok {
+			return ctxerrors.Wrapf(commerr.ErrInvalidValue, "%s payload is %T", message.Name, message.Payload)
+		}
+
+		if err := handler.HandleAuction(ctx, payload); err != nil {
 			return ctxerrors.Wrapf(err, "handle %s", message.Name)
 		}
 
