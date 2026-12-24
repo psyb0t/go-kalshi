@@ -2318,11 +2318,11 @@ type CreateFCMPositionTransferRequest struct {
 	// MarketTicker Ticker of the market whose position is moved.
 	MarketTicker string `json:"market_ticker" validate:"required"`
 
-	// PositionCenticount Contracts to move, in centicounts (contracts x 100). Positive moves YES, negative moves NO. Must be a non-zero whole number of contracts, e.g. 1000 for 10 YES or -500 for 5 NO.
-	PositionCenticount int64 `json:"position_centicount" validate:"required,ne=0"`
+	// PositionCenticount Contracts to move, in centicounts (contracts x 100). Positive moves YES, negative moves NO. Must be non-zero, in steps of 0.01 contracts (whole contracts for margin event contracts), e.g. 1000 for 10 YES, -500 for 5 NO or 24746 for 247.46 YES. `price_centicents` x `position_centicount` must be a multiple of 10000, so the cash is in whole cents.
+	PositionCenticount int64 `json:"position_centicount" validate:"required,ne=0,gte=-214748364700,lte=214748364700"`
 
 	// PriceCenticents YES price per contract in centicents (cents x 100), in whole cents, even when moving NO. For example, 4500 is 45 cents.
-	PriceCenticents int64 `json:"price_centicents" validate:"gte=0,lte=10000"`
+	PriceCenticents *int64 `json:"price_centicents" validate:"required,gte=0,lte=10000"`
 
 	// SourceSubtraderId Full id of the FCM subtrader giving up the position, as returned by `GET /fcm/subtraders`.
 	SourceSubtraderId string `json:"source_subtrader_id" validate:"required"`
@@ -8434,6 +8434,10 @@ type ClientInterface interface {
 	//   amount. Use 0 for YES or 10000 for NO to move no cash. These amounts assume the source holds
 	//   the side being moved and the target subtrader holds no opposite position in that market;
 	//   otherwise the positions net like a trade and the balance changes differ.
+	// - The count can include fractions of a contract, in steps of 0.01, as long as the cash stays in whole
+	//   cents: `price_centicents` x `position_centicount` must be a multiple of 10000, or the request returns
+	//   400. Prices of 0 (YES) and 10000 (NO) always qualify. Margin event contracts take whole contracts
+	//   only; a fractional count there returns 400.
 	// - The source's current position is not checked. A request for more than the source holds, or
 	//   with the opposite sign, flips or grows the source's position.
 	// - Requests are not idempotent. After a timeout or 5xx, check the position before retrying.
@@ -8478,6 +8482,10 @@ type ClientInterface interface {
 	//   amount. Use 0 for YES or 10000 for NO to move no cash. These amounts assume the source holds
 	//   the side being moved and the target subtrader holds no opposite position in that market;
 	//   otherwise the positions net like a trade and the balance changes differ.
+	// - The count can include fractions of a contract, in steps of 0.01, as long as the cash stays in whole
+	//   cents: `price_centicents` x `position_centicount` must be a multiple of 10000, or the request returns
+	//   400. Prices of 0 (YES) and 10000 (NO) always qualify. Margin event contracts take whole contracts
+	//   only; a fractional count there returns 400.
 	// - The source's current position is not checked. A request for more than the source holds, or
 	//   with the opposite sign, flips or grows the source's position.
 	// - Requests are not idempotent. After a timeout or 5xx, check the position before retrying.
@@ -11204,6 +11212,10 @@ func (c *Client) GetFCMPositions(ctx context.Context, params *GetFCMPositionsPar
 //     amount. Use 0 for YES or 10000 for NO to move no cash. These amounts assume the source holds
 //     the side being moved and the target subtrader holds no opposite position in that market;
 //     otherwise the positions net like a trade and the balance changes differ.
+//   - The count can include fractions of a contract, in steps of 0.01, as long as the cash stays in whole
+//     cents: `price_centicents` x `position_centicount` must be a multiple of 10000, or the request returns
+//     400. Prices of 0 (YES) and 10000 (NO) always qualify. Margin event contracts take whole contracts
+//     only; a fractional count there returns 400.
 //   - The source's current position is not checked. A request for more than the source holds, or
 //     with the opposite sign, flips or grows the source's position.
 //   - Requests are not idempotent. After a timeout or 5xx, check the position before retrying.
@@ -11258,6 +11270,10 @@ func (c *Client) CreateFCMPositionTransferWithBody(ctx context.Context, contentT
 //     amount. Use 0 for YES or 10000 for NO to move no cash. These amounts assume the source holds
 //     the side being moved and the target subtrader holds no opposite position in that market;
 //     otherwise the positions net like a trade and the balance changes differ.
+//   - The count can include fractions of a contract, in steps of 0.01, as long as the cash stays in whole
+//     cents: `price_centicents` x `position_centicount` must be a multiple of 10000, or the request returns
+//     400. Prices of 0 (YES) and 10000 (NO) always qualify. Margin event contracts take whole contracts
+//     only; a fractional count there returns 400.
 //   - The source's current position is not checked. A request for more than the source holds, or
 //     with the opposite sign, flips or grows the source's position.
 //   - Requests are not idempotent. After a timeout or 5xx, check the position before retrying.
@@ -23450,6 +23466,10 @@ type ClientWithResponsesInterface interface {
 	//   amount. Use 0 for YES or 10000 for NO to move no cash. These amounts assume the source holds
 	//   the side being moved and the target subtrader holds no opposite position in that market;
 	//   otherwise the positions net like a trade and the balance changes differ.
+	// - The count can include fractions of a contract, in steps of 0.01, as long as the cash stays in whole
+	//   cents: `price_centicents` x `position_centicount` must be a multiple of 10000, or the request returns
+	//   400. Prices of 0 (YES) and 10000 (NO) always qualify. Margin event contracts take whole contracts
+	//   only; a fractional count there returns 400.
 	// - The source's current position is not checked. A request for more than the source holds, or
 	//   with the opposite sign, flips or grows the source's position.
 	// - Requests are not idempotent. After a timeout or 5xx, check the position before retrying.
@@ -23494,6 +23514,10 @@ type ClientWithResponsesInterface interface {
 	//   amount. Use 0 for YES or 10000 for NO to move no cash. These amounts assume the source holds
 	//   the side being moved and the target subtrader holds no opposite position in that market;
 	//   otherwise the positions net like a trade and the balance changes differ.
+	// - The count can include fractions of a contract, in steps of 0.01, as long as the cash stays in whole
+	//   cents: `price_centicents` x `position_centicount` must be a multiple of 10000, or the request returns
+	//   400. Prices of 0 (YES) and 10000 (NO) always qualify. Margin event contracts take whole contracts
+	//   only; a fractional count there returns 400.
 	// - The source's current position is not checked. A request for more than the source holds, or
 	//   with the opposite sign, flips or grows the source's position.
 	// - Requests are not idempotent. After a timeout or 5xx, check the position before retrying.
@@ -35667,6 +35691,10 @@ func (c *ClientWithResponses) GetFCMPositionsWithResponse(ctx context.Context, p
 //     amount. Use 0 for YES or 10000 for NO to move no cash. These amounts assume the source holds
 //     the side being moved and the target subtrader holds no opposite position in that market;
 //     otherwise the positions net like a trade and the balance changes differ.
+//   - The count can include fractions of a contract, in steps of 0.01, as long as the cash stays in whole
+//     cents: `price_centicents` x `position_centicount` must be a multiple of 10000, or the request returns
+//     400. Prices of 0 (YES) and 10000 (NO) always qualify. Margin event contracts take whole contracts
+//     only; a fractional count there returns 400.
 //   - The source's current position is not checked. A request for more than the source holds, or
 //     with the opposite sign, flips or grows the source's position.
 //   - Requests are not idempotent. After a timeout or 5xx, check the position before retrying.
@@ -35717,6 +35745,10 @@ func (c *ClientWithResponses) CreateFCMPositionTransferWithBodyWithResponse(ctx 
 //     amount. Use 0 for YES or 10000 for NO to move no cash. These amounts assume the source holds
 //     the side being moved and the target subtrader holds no opposite position in that market;
 //     otherwise the positions net like a trade and the balance changes differ.
+//   - The count can include fractions of a contract, in steps of 0.01, as long as the cash stays in whole
+//     cents: `price_centicents` x `position_centicount` must be a multiple of 10000, or the request returns
+//     400. Prices of 0 (YES) and 10000 (NO) always qualify. Margin event contracts take whole contracts
+//     only; a fractional count there returns 400.
 //   - The source's current position is not checked. A request for more than the source holds, or
 //     with the opposite sign, flips or grows the source's position.
 //   - Requests are not idempotent. After a timeout or 5xx, check the position before retrying.

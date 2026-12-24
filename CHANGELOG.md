@@ -2,6 +2,14 @@
 
 All notable changes per release. Versions follow [semver](https://semver.org).
 
+## v0.20.0, 2026-12-24
+
+- Breaking: `CreateFCMPositionTransferRequest.PriceCenticents` changes type from `int64` to `*int64` and is now required. Code that assigns a number must pass a pointer. A price of 0 is now sent explicitly instead of being a zero value.
+- `CreateFCMPositionTransferRequest.PositionCenticount` now validates a range of -214748364700 to 214748364700. It accepts fractional counts in steps of 0.01 contracts, for example 24746 for 247.46 YES. Margin event contracts take whole contracts only.
+- `price_centicents` times `position_centicount` must be a multiple of 10000, so the cash is in whole cents. Otherwise the API returns 400.
+- Doc comments: `CreateFCMPositionTransfer` and `CreateFCMPositionTransferWithBody` on `Client`, `ClientInterface`, `ClientWithResponses` and `ClientWithResponsesInterface` describe the fractional count rule.
+- Migration: change `PriceCenticents: 4500` to a pointer to an `int64`.
+
 ## v0.19.0, 2026-12-22
 
 - Breaking: the `perpsws.Handler` interface gains `HandleIndicativeOpeningPrice(ctx, MarginIndicativeOpeningPricePayload)` and `HandleAuction(ctx, MarginAuctionPayload)`. Handlers that do not embed `UnimplementedHandler` must add both methods. `UnimplementedHandler` implements both and ignores the messages.
