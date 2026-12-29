@@ -2,6 +2,12 @@
 
 All notable changes per release. Versions follow [semver](https://semver.org).
 
+## v0.20.2, 2026-12-29
+
+- The client-side batch size limit for RFQ batches rises from 120 to 247. This changes the `validate` tags on `CreateRFQBatchRequest.Children`, `CreateRFQBatchQuoteRequest.Quotes` and `AcceptRFQBatchRequest.MinBids`. Batches of 121 to 247 entries now pass validation.
+- The `validate` tag on `CreateRFQBatchChild.SelectedMarkets` now allows at most 8 legs, up from 7. Its doc comment now says "up to 7".
+- The public API has no signature changes.
+
 ## v0.20.1, 2026-12-29
 
 - The client-side batch size limit for RFQ batches rises from 57 to 120. This changes the `validate` tags on `CreateRFQBatchRequest.Children`, `CreateRFQBatchQuoteRequest.Quotes` and `AcceptRFQBatchRequest.MinBids`. Batches of 58 to 120 entries now pass validation.

@@ -1668,7 +1668,7 @@ type AcceptRFQBatchRequest struct {
 	ClientOrderId string `json:"client_order_id,omitempty"`
 
 	// MinBids Price protection, exactly one entry per child. A child whose best bid on the accepted side is now below its entry fails the accept.
-	MinBids []RFQBatchAcceptLimit `json:"min_bids" validate:"required,min=2,max=120,dive"`
+	MinBids []RFQBatchAcceptLimit `json:"min_bids" validate:"required,min=2,max=247,dive"`
 }
 
 // AcceptRFQBatchRequestAcceptedSide The side to accept on every child (yes or no)
@@ -2662,8 +2662,8 @@ type CreateRFQBatchChild struct {
 	// MarketTicker Ticker of an existing combo market
 	MarketTicker string `json:"market_ticker,omitempty"`
 
-	// SelectedMarkets Legs of the combo, at most 7, looked up or created in the request's mve_collection_ticker as POST /multivariate_event_collections/{collection_ticker} does.
-	SelectedMarkets []TickerPair `json:"selected_markets,omitempty" validate:"omitempty,max=7,dive"`
+	// SelectedMarkets Legs of the combo, up to 7, looked up or created in the request's mve_collection_ticker as POST /multivariate_event_collections/{collection_ticker} does.
+	SelectedMarkets []TickerPair `json:"selected_markets,omitempty" validate:"omitempty,max=8,dive"`
 
 	// TargetCostDollars Fixed-point US dollar string. Most request fields accept 2-4 decimal places (e.g., "0.56", "0.5600"); responses emit up to 6. Valid quote intervals for a given market are constrained by that market's price level structure.
 	//
@@ -2680,7 +2680,7 @@ type CreateRFQBatchQuoteRequest struct {
 	PostOnly *bool `json:"post_only,omitempty"`
 
 	// Quotes Prices for every child RFQ of the batch, one entry per child.
-	Quotes []RFQBatchQuoteEntry `json:"quotes" validate:"required,min=2,max=120,dive"`
+	Quotes []RFQBatchQuoteEntry `json:"quotes" validate:"required,min=2,max=247,dive"`
 
 	// RestRemainder Whether to rest the remainder of each child quote after execution
 	RestRemainder bool `json:"rest_remainder"`
@@ -2698,7 +2698,7 @@ type CreateRFQBatchQuoteResponse struct {
 // CreateRFQBatchRequest defines model for CreateRFQBatchRequest.
 type CreateRFQBatchRequest struct {
 	// Children The combos to request quotes on, one child RFQ each. Children must be distinct combos.
-	Children []CreateRFQBatchChild `json:"children" validate:"required,min=2,max=120,dive"`
+	Children []CreateRFQBatchChild `json:"children" validate:"required,min=2,max=247,dive"`
 
 	// ClientBatchId Optional key for this batch, unique among your RFQ batches, including those closed within the last seven days. Reusing one returns HTTP 409.
 	ClientBatchId string `json:"client_batch_id,omitempty" validate:"omitempty,max=64"`
