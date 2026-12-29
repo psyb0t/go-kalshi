@@ -2,6 +2,13 @@
 
 All notable changes per release. Versions follow [semver](https://semver.org).
 
+## v0.20.1, 2026-12-29
+
+- The client-side batch size limit for RFQ batches rises from 57 to 120. This changes the `validate` tags on `CreateRFQBatchRequest.Children`, `CreateRFQBatchQuoteRequest.Quotes` and `AcceptRFQBatchRequest.MinBids`. Batches of 58 to 120 entries now pass validation.
+- `CreateRFQBatchChild.SelectedMarkets` now accepts at most 7 legs, up from 6.
+- Doc comments: `GetRFQBatchesParams.Limit` and `GetRFQBatches` on `Client`, `ClientInterface`, `ClientWithResponses` and `ClientWithResponsesInterface` say that the first batch on a page is returned in full even if it has more than 100 child RFQs. Later batches are added only while the total stays at or below 100.
+- The public API has no signature changes.
+
 ## v0.20.0, 2026-12-24
 
 - Breaking: `CreateFCMPositionTransferRequest.PriceCenticents` changes type from `int64` to `*int64` and is now required. Code that assigns a number must pass a pointer. A price of 0 is now sent explicitly instead of being a zero value.

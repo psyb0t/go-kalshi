@@ -1668,7 +1668,7 @@ type AcceptRFQBatchRequest struct {
 	ClientOrderId string `json:"client_order_id,omitempty"`
 
 	// MinBids Price protection, exactly one entry per child. A child whose best bid on the accepted side is now below its entry fails the accept.
-	MinBids []RFQBatchAcceptLimit `json:"min_bids" validate:"required,min=2,max=57,dive"`
+	MinBids []RFQBatchAcceptLimit `json:"min_bids" validate:"required,min=2,max=120,dive"`
 }
 
 // AcceptRFQBatchRequestAcceptedSide The side to accept on every child (yes or no)
@@ -2662,8 +2662,8 @@ type CreateRFQBatchChild struct {
 	// MarketTicker Ticker of an existing combo market
 	MarketTicker string `json:"market_ticker,omitempty"`
 
-	// SelectedMarkets Legs of the combo, at most 6, looked up or created in the request's mve_collection_ticker as POST /multivariate_event_collections/{collection_ticker} does.
-	SelectedMarkets []TickerPair `json:"selected_markets,omitempty" validate:"omitempty,max=6,dive"`
+	// SelectedMarkets Legs of the combo, at most 7, looked up or created in the request's mve_collection_ticker as POST /multivariate_event_collections/{collection_ticker} does.
+	SelectedMarkets []TickerPair `json:"selected_markets,omitempty" validate:"omitempty,max=7,dive"`
 
 	// TargetCostDollars Fixed-point US dollar string. Most request fields accept 2-4 decimal places (e.g., "0.56", "0.5600"); responses emit up to 6. Valid quote intervals for a given market are constrained by that market's price level structure.
 	//
@@ -2680,7 +2680,7 @@ type CreateRFQBatchQuoteRequest struct {
 	PostOnly *bool `json:"post_only,omitempty"`
 
 	// Quotes Prices for every child RFQ of the batch, one entry per child.
-	Quotes []RFQBatchQuoteEntry `json:"quotes" validate:"required,min=2,max=57,dive"`
+	Quotes []RFQBatchQuoteEntry `json:"quotes" validate:"required,min=2,max=120,dive"`
 
 	// RestRemainder Whether to rest the remainder of each child quote after execution
 	RestRemainder bool `json:"rest_remainder"`
@@ -2698,7 +2698,7 @@ type CreateRFQBatchQuoteResponse struct {
 // CreateRFQBatchRequest defines model for CreateRFQBatchRequest.
 type CreateRFQBatchRequest struct {
 	// Children The combos to request quotes on, one child RFQ each. Children must be distinct combos.
-	Children []CreateRFQBatchChild `json:"children" validate:"required,min=2,max=57,dive"`
+	Children []CreateRFQBatchChild `json:"children" validate:"required,min=2,max=120,dive"`
 
 	// ClientBatchId Optional key for this batch, unique among your RFQ batches, including those closed within the last seven days. Reusing one returns HTTP 409.
 	ClientBatchId string `json:"client_batch_id,omitempty" validate:"omitempty,max=64"`
@@ -6503,7 +6503,7 @@ type GetRFQBatchesParams struct {
 	// Subaccount Subaccount number (0 for primary, 1-63 for subaccounts). If omitted, defaults to all subaccounts. Subaccount-restricted API keys can pass only their locked subaccount; on portfolio and historical endpoints, omitting it scopes the request to that subaccount.
 	Subaccount *SubaccountQuery `form:"subaccount,omitempty" json:"subaccount,omitempty"`
 
-	// Limit Maximum number of batches per page. Defaults to 20. A page also stops before its child RFQs would exceed 100.
+	// Limit Maximum number of batches per page. Defaults to 20. A page can exceed 100 child RFQs only when returning a single batch.
 	Limit *int32 `form:"limit,omitempty" json:"limit,omitempty"`
 
 	// Status Filter RFQ batches by status
@@ -7956,7 +7956,7 @@ type ClientInterface interface {
 
 	// GetRFQBatches Get RFQ Batches
 	//
-	// List RFQ batches, most recently updated first, each with its child RFQs in request order. A page holds at most limit batches and stops before its child RFQs would exceed 100; a batch is never split across pages. Pass pagination cursors back unchanged; a malformed cursor returns HTTP 400. Use user_filter=self to list only your own batches.
+	// List RFQ batches, most recently updated first, each with its child RFQs in request order. A page holds up to `limit` whole batches. The first batch is returned in full even if it exceeds 100 child RFQs. Additional batches are included only while the total stays at or below 100. Pass pagination cursors back unchanged. A malformed cursor returns HTTP 400. Use user_filter=self to list only your own batches.
 	//
 	// Corresponds with GET /communications/rfq_batches (the `GetRFQBatches` operationId).
 	GetRFQBatches(ctx context.Context, params *GetRFQBatchesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -10314,7 +10314,7 @@ func (c *Client) ConfirmQuote(ctx context.Context, quoteId QuoteIdPath, body Con
 
 // GetRFQBatches Get RFQ Batches
 //
-// List RFQ batches, most recently updated first, each with its child RFQs in request order. A page holds at most limit batches and stops before its child RFQs would exceed 100; a batch is never split across pages. Pass pagination cursors back unchanged; a malformed cursor returns HTTP 400. Use user_filter=self to list only your own batches.
+// List RFQ batches, most recently updated first, each with its child RFQs in request order. A page holds up to `limit` whole batches. The first batch is returned in full even if it exceeds 100 child RFQs. Additional batches are included only while the total stays at or below 100. Pass pagination cursors back unchanged. A malformed cursor returns HTTP 400. Use user_filter=self to list only your own batches.
 //
 // Corresponds with GET /communications/rfq_batches (the `GetRFQBatches` operationId).
 func (c *Client) GetRFQBatches(ctx context.Context, params *GetRFQBatchesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -22936,7 +22936,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetRFQBatchesWithResponse Get RFQ Batches
 	//
-	// List RFQ batches, most recently updated first, each with its child RFQs in request order. A page holds at most limit batches and stops before its child RFQs would exceed 100; a batch is never split across pages. Pass pagination cursors back unchanged; a malformed cursor returns HTTP 400. Use user_filter=self to list only your own batches.
+	// List RFQ batches, most recently updated first, each with its child RFQs in request order. A page holds up to `limit` whole batches. The first batch is returned in full even if it exceeds 100 child RFQs. Additional batches are included only while the total stays at or below 100. Pass pagination cursors back unchanged. A malformed cursor returns HTTP 400. Use user_filter=self to list only your own batches.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -34909,7 +34909,7 @@ func (c *ClientWithResponses) ConfirmQuoteWithResponse(ctx context.Context, quot
 
 // GetRFQBatchesWithResponse Get RFQ Batches
 //
-// List RFQ batches, most recently updated first, each with its child RFQs in request order. A page holds at most limit batches and stops before its child RFQs would exceed 100; a batch is never split across pages. Pass pagination cursors back unchanged; a malformed cursor returns HTTP 400. Use user_filter=self to list only your own batches.
+// List RFQ batches, most recently updated first, each with its child RFQs in request order. A page holds up to `limit` whole batches. The first batch is returned in full even if it exceeds 100 child RFQs. Additional batches are included only while the total stays at or below 100. Pass pagination cursors back unchanged. A malformed cursor returns HTTP 400. Use user_filter=self to list only your own batches.
 //
 // Returns a wrapper object for the known response body format(s).
 //
