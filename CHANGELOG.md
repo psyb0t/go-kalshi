@@ -2,6 +2,12 @@
 
 All notable changes per release. Versions follow [semver](https://semver.org).
 
+## v0.20.3, 2026-12-30
+
+- Doc comments only. `IntraExchangeInstanceTransfer`, `IntraExchangeInstanceTransferWithBody`, `IntraExchangeInstanceTransferWithResponse` and `IntraExchangeInstanceTransferWithBodyWithResponse` now say that eligible self-clearing members can transfer whole cents between Predictions shard 0 and their USD futures settlement balance. The transfer uses the primary account on both sides, with the amount in centicents in multiples of 100.
+- The docs no longer say that Predictions and Perps transfers are unavailable to self-clearing members.
+- The public API has no signature changes.
+
 ## v0.20.2, 2026-12-29
 
 - The client-side batch size limit for RFQ batches rises from 120 to 247. This changes the `validate` tags on `CreateRFQBatchRequest.Children`, `CreateRFQBatchQuoteRequest.Quotes` and `AcceptRFQBatchRequest.MinBids`. Batches of 121 to 247 entries now pass validation.

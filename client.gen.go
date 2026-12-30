@@ -9180,7 +9180,7 @@ type ClientInterface interface {
 
 	// IntraExchangeInstanceTransferWithBody Intra Account Transfer
 	//
-	// Transfers your funds between exchange shards, or between your Predictions and Perps accounts. Transfers between the Predictions and Perps accounts are not available to FCM members or self-clearing members.
+	// Transfers your funds between exchange shards, or between your Predictions and Perps accounts. Eligible self-clearing members can transfer whole cents between Predictions shard 0 and their USD futures settlement balance. Use the primary account on both sides and specify the amount in centicents, in multiples of 100.
 	//
 	// Subaccount-restricted API keys can only transfer between `event_contract` exchange indices, with `source_subaccount` and `destination_subaccount` both set to the key's subaccount.
 	//
@@ -9199,7 +9199,7 @@ type ClientInterface interface {
 
 	// IntraExchangeInstanceTransfer Intra Account Transfer
 	//
-	// Transfers your funds between exchange shards, or between your Predictions and Perps accounts. Transfers between the Predictions and Perps accounts are not available to FCM members or self-clearing members.
+	// Transfers your funds between exchange shards, or between your Predictions and Perps accounts. Eligible self-clearing members can transfer whole cents between Predictions shard 0 and their USD futures settlement balance. Use the primary account on both sides and specify the amount in centicents, in multiples of 100.
 	//
 	// Subaccount-restricted API keys can only transfer between `event_contract` exchange indices, with `source_subaccount` and `destination_subaccount` both set to the key's subaccount.
 	//
@@ -12594,7 +12594,7 @@ func (c *Client) GetFills(ctx context.Context, params *GetFillsParams, reqEditor
 
 // IntraExchangeInstanceTransferWithBody Intra Account Transfer
 //
-// Transfers your funds between exchange shards, or between your Predictions and Perps accounts. Transfers between the Predictions and Perps accounts are not available to FCM members or self-clearing members.
+// Transfers your funds between exchange shards, or between your Predictions and Perps accounts. Eligible self-clearing members can transfer whole cents between Predictions shard 0 and their USD futures settlement balance. Use the primary account on both sides and specify the amount in centicents, in multiples of 100.
 //
 // Subaccount-restricted API keys can only transfer between `event_contract` exchange indices, with `source_subaccount` and `destination_subaccount` both set to the key's subaccount.
 //
@@ -12623,7 +12623,7 @@ func (c *Client) IntraExchangeInstanceTransferWithBody(ctx context.Context, cont
 
 // IntraExchangeInstanceTransfer Intra Account Transfer
 //
-// Transfers your funds between exchange shards, or between your Predictions and Perps accounts. Transfers between the Predictions and Perps accounts are not available to FCM members or self-clearing members.
+// Transfers your funds between exchange shards, or between your Predictions and Perps accounts. Eligible self-clearing members can transfer whole cents between Predictions shard 0 and their USD futures settlement balance. Use the primary account on both sides and specify the amount in centicents, in multiples of 100.
 //
 // Subaccount-restricted API keys can only transfer between `event_contract` exchange indices, with `source_subaccount` and `destination_subaccount` both set to the key's subaccount.
 //
@@ -24290,7 +24290,7 @@ type ClientWithResponsesInterface interface {
 
 	// IntraExchangeInstanceTransferWithBodyWithResponse Intra Account Transfer
 	//
-	// Transfers your funds between exchange shards, or between your Predictions and Perps accounts. Transfers between the Predictions and Perps accounts are not available to FCM members or self-clearing members.
+	// Transfers your funds between exchange shards, or between your Predictions and Perps accounts. Eligible self-clearing members can transfer whole cents between Predictions shard 0 and their USD futures settlement balance. Use the primary account on both sides and specify the amount in centicents, in multiples of 100.
 	//
 	// Subaccount-restricted API keys can only transfer between `event_contract` exchange indices, with `source_subaccount` and `destination_subaccount` both set to the key's subaccount.
 	//
@@ -24309,7 +24309,7 @@ type ClientWithResponsesInterface interface {
 
 	// IntraExchangeInstanceTransferWithResponse Intra Account Transfer
 	//
-	// Transfers your funds between exchange shards, or between your Predictions and Perps accounts. Transfers between the Predictions and Perps accounts are not available to FCM members or self-clearing members.
+	// Transfers your funds between exchange shards, or between your Predictions and Perps accounts. Eligible self-clearing members can transfer whole cents between Predictions shard 0 and their USD futures settlement balance. Use the primary account on both sides and specify the amount in centicents, in multiples of 100.
 	//
 	// Subaccount-restricted API keys can only transfer between `event_contract` exchange indices, with `source_subaccount` and `destination_subaccount` both set to the key's subaccount.
 	//
@@ -36899,7 +36899,7 @@ func (c *ClientWithResponses) GetFillsWithResponse(ctx context.Context, params *
 
 // IntraExchangeInstanceTransferWithBodyWithResponse Intra Account Transfer
 //
-// Transfers your funds between exchange shards, or between your Predictions and Perps accounts. Transfers between the Predictions and Perps accounts are not available to FCM members or self-clearing members.
+// Transfers your funds between exchange shards, or between your Predictions and Perps accounts. Eligible self-clearing members can transfer whole cents between Predictions shard 0 and their USD futures settlement balance. Use the primary account on both sides and specify the amount in centicents, in multiples of 100.
 //
 // Subaccount-restricted API keys can only transfer between `event_contract` exchange indices, with `source_subaccount` and `destination_subaccount` both set to the key's subaccount.
 //
@@ -36924,7 +36924,7 @@ func (c *ClientWithResponses) IntraExchangeInstanceTransferWithBodyWithResponse(
 
 // IntraExchangeInstanceTransferWithResponse Intra Account Transfer
 //
-// Transfers your funds between exchange shards, or between your Predictions and Perps accounts. Transfers between the Predictions and Perps accounts are not available to FCM members or self-clearing members.
+// Transfers your funds between exchange shards, or between your Predictions and Perps accounts. Eligible self-clearing members can transfer whole cents between Predictions shard 0 and their USD futures settlement balance. Use the primary account on both sides and specify the amount in centicents, in multiples of 100.
 //
 // Subaccount-restricted API keys can only transfer between `event_contract` exchange indices, with `source_subaccount` and `destination_subaccount` both set to the key's subaccount.
 //
