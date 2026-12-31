@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"time"
 
 	"github.com/psyb0t/ctxerrors"
 	"github.com/psyb0t/ctxerrors/commerr"
@@ -73,8 +74,8 @@ const ControlFramesAddressTemplate = "/"
 //     `orderbook_delta` per changed price level per window. A window starts with its first held change; processing and transport can delay delivery. Updates to your own orders
 //     within any subaccount restriction and snapshots bypass the interval. A snapshot replaces any unsent held changes for its market, and `seq` stays contiguous.
 //     Omit it or set it to `0` for real-time updates, the default
-//   - levels whose held changes cancel out are skipped. `ts_ms` is the timestamp of the latest change included in each delta;
-//     it can decrease between deltas and is not a completeness watermark. Follow the subscription's `seq` for delivery order
+//   - levels whose held changes cancel out are skipped. `ts` and `ts_ms` give the time of the latest change included in each delta.
+//     These timestamps can decrease between deltas. Follow the subscription's `seq` for delivery order
 //   - changes to other participants' orders, including liquidity your trades consume, remain held. Between flushes,
 //     public levels can lag your own orders and the book can appear locked or crossed. A flush has separate delta messages and no end-of-flush message
 //   - apply every delta in `seq` order within its subscription. Recover a gap with `get_snapshot` for all subscribed markets,
@@ -211,16 +212,8 @@ const OrderGroupUpdatesAddressTemplate = "order_group_updates"
 
 // ExchangeStatusAddressTemplate is the address of the ExchangeStatus channel.
 //
-// Sent when trading is paused or resumed exchange-wide, or when the exchange status changes.
-// Trading messages carry `trading_active`. Exchange status messages carry `exchange_active`.
-// Both flags mean the same as in `GET /trade-api/v2/margin/exchange/status`,
-// and trading is open exchange-wide only while both are true. A message can repeat the current
-// value. Per-market halts and trading-hours closes are sent on `market_lifecycle_v2`, not on this
-// channel; a market is open only while both channels show it open.
-//
-// There is no snapshot: after subscribing, read `GET /trade-api/v2/margin/exchange/status` for
-// the current values, and do both again after every reconnect. A message received after
-// subscribing supersedes that response for the flag it carries.
+// Track `trading_active` and `exchange_active` by `instrument_type`. Both must be true for trading
+// to be open. See `market_lifecycle_v2` for per-market halts and trading hours.
 const ExchangeStatusAddressTemplate = "exchange_status"
 
 type SubscribeCommandPayload struct {
@@ -1588,6 +1581,8 @@ type MarginOrderbookDeltaPayloadMsg struct {
 	// Margin order update reason. The value ReduceOnlyCancel means reduce_only capped the order at placement, and SettlementBoundsCancel means the overnight settlement band canceled a resting order priced outside it. The field is omitted when no reason applies.
 	LastUpdateReason *LastUpdateReason `json:"last_update_reason,omitempty"`
 	ClientOrderID    *string           `json:"client_order_id,omitempty"`
+	// Order book update time (RFC3339, microsecond precision).
+	Ts *time.Time `json:"ts,omitempty"`
 	// Unix timestamp in milliseconds.
 	// In conflated mode, this is the timestamp of the latest change included at this price level.
 	// It can decrease between deltas; follow the subscription's seq for delivery order.
@@ -2303,6 +2298,8 @@ type MarginTickerPayloadMsg struct {
 	FundingRate          *FundingRate                                `json:"funding_rate,omitempty"`
 	// Unix timestamp in milliseconds.
 	TsMs int64 `json:"ts_ms"`
+	// Market summary time (RFC3339, microsecond precision).
+	Time time.Time `json:"time"`
 }
 
 // UnmarshalJSON decodes MarginTickerPayloadMsg strictly. Required properties must be
@@ -2313,7 +2310,7 @@ func (v *MarginTickerPayloadMsg) UnmarshalJSON(data []byte) error {
 		return err
 	}
 
-	if err := asyncapirt.RequireKeys("MarginTickerPayloadMsg", members, "market_ticker", "price", "bid", "ask", "bid_size_fp", "ask_size_fp", "last_trade_size_fp", "volume", "volume_notional_value_dollars", "volume_24h", "volume_24h_notional_value_dollars", "open_interest", "open_interest_notional_value_dollars", "ts_ms"); err != nil {
+	if err := asyncapirt.RequireKeys("MarginTickerPayloadMsg", members, "market_ticker", "price", "bid", "ask", "bid_size_fp", "ask_size_fp", "last_trade_size_fp", "volume", "volume_notional_value_dollars", "volume_24h", "volume_24h_notional_value_dollars", "open_interest", "open_interest_notional_value_dollars", "ts_ms", "time"); err != nil {
 		return err
 	}
 
@@ -3096,6 +3093,12 @@ type MarginUserOrderPayloadMsg struct {
 	SelfTradePreventionType *SelfTradePreventionType `json:"self_trade_prevention_type,omitempty"`
 	// Order group identifier, if the order belongs to an order group
 	OrderGroupID *string `json:"order_group_id,omitempty"`
+	// Order creation time (RFC3339, microsecond precision).
+	CreatedTime *time.Time `json:"created_time"`
+	// Last update time (RFC3339, microsecond precision).
+	LastUpdateTime *time.Time `json:"last_update_time,omitempty"`
+	// Order expiration time (RFC3339, microsecond precision).
+	ExpirationTime *time.Time `json:"expiration_time,omitempty"`
 	// Unix timestamp in milliseconds.
 	ExpirationTsMs *int64 `json:"expiration_ts_ms,omitempty"`
 	// Unix timestamp in milliseconds.
@@ -3121,7 +3124,7 @@ func (v *MarginUserOrderPayloadMsg) UnmarshalJSON(data []byte) error {
 		return err
 	}
 
-	if err := asyncapirt.RequireKeys("MarginUserOrderPayloadMsg", members, "order_id", "user_id", "client_order_id", "ticker", "side", "price", "fill_count", "remaining_count", "created_ts_ms", "order_source"); err != nil {
+	if err := asyncapirt.RequireKeys("MarginUserOrderPayloadMsg", members, "order_id", "user_id", "client_order_id", "ticker", "side", "price", "fill_count", "remaining_count", "created_time", "created_ts_ms", "order_source"); err != nil {
 		return err
 	}
 
@@ -3419,9 +3422,10 @@ func (v MarginExchangeStatusPayload) Validate() error {
 }
 
 type MarginExchangeStatusPayloadMsg struct {
-	// False while the exchange is paused and accepts no state changes. Present on exchange status messages.
+	InstrumentType InstrumentType `json:"instrument_type"`
+	// False while the exchange for this instrument type is paused. Present on exchange status messages.
 	ExchangeActive *bool `json:"exchange_active,omitempty"`
-	// False while trading is paused exchange-wide; trading is open only while both this and `exchange_active` are true. Present on trading messages.
+	// False while trading is paused for this instrument type. Present on trading messages.
 	TradingActive *bool `json:"trading_active,omitempty"`
 	// Unix timestamp in milliseconds when the exchange published the change.
 	TsMs int64 `json:"ts_ms"`
@@ -3435,7 +3439,7 @@ func (v *MarginExchangeStatusPayloadMsg) UnmarshalJSON(data []byte) error {
 		return err
 	}
 
-	if err := asyncapirt.RequireKeys("MarginExchangeStatusPayloadMsg", members, "ts_ms"); err != nil {
+	if err := asyncapirt.RequireKeys("MarginExchangeStatusPayloadMsg", members, "instrument_type", "ts_ms"); err != nil {
 		return err
 	}
 
@@ -3453,8 +3457,29 @@ func (v *MarginExchangeStatusPayloadMsg) UnmarshalJSON(data []byte) error {
 
 // Validate checks the constraints the schema declares for MarginExchangeStatusPayloadMsg.
 func (v MarginExchangeStatusPayloadMsg) Validate() error {
+	if err := v.InstrumentType.Validate(); err != nil {
+		return ctxerrors.Wrap(err, "instrument_type")
+	}
 
 	return nil
+}
+
+type InstrumentType string
+
+// Values of InstrumentType.
+const (
+	InstrumentTypeFuture InstrumentType = "future"
+	InstrumentTypeSwap   InstrumentType = "swap"
+)
+
+// Validate reports whether v is one of the values the schema lists.
+func (v InstrumentType) Validate() error {
+	switch v {
+	case InstrumentTypeFuture, InstrumentTypeSwap:
+		return nil
+	}
+
+	return asyncapirt.Invalid("InstrumentType", fmt.Sprintf("unknown value %v", v))
 }
 
 type TickerPrice struct {

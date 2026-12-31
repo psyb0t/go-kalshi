@@ -4353,10 +4353,10 @@ type IncentiveProgram struct {
 	// MaxRewardPerAccount Maximum reward per account in centi-cents (optional)
 	MaxRewardPerAccount *int64 `json:"max_reward_per_account,omitempty"`
 
-	// PaidOut Whether the incentive has been paid out
+	// PaidOut Whether all payments for the incentive have been submitted
 	PaidOut bool `json:"paid_out"`
 
-	// PeriodReward Total reward for the period in centi-cents
+	// PeriodReward Total reward pool for the whole period in centi-cents. A liquidity program that starts at or after January 1, 2027, 12:00 AM ET splits it into equal daily pools, one for each 24 hours from `start_date`. What a day pays out depends on scores and on excluded snapshots
 	PeriodReward int64 `json:"period_reward"`
 
 	// SeriesTicker The series of the market associated with this incentive program

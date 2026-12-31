@@ -2,6 +2,16 @@
 
 All notable changes per release. Versions follow [semver](https://semver.org).
 
+## v0.20.4, 2026-12-31
+
+- Adds `perpsws.InstrumentType` with `InstrumentTypeFuture` ("future") and `InstrumentTypeSwap` ("swap"), and a `Validate` method that rejects other values.
+- `perpsws.MarginExchangeStatusPayloadMsg` gains `InstrumentType`. Its `UnmarshalJSON` now requires `instrument_type`, and `Validate` checks it. Exchange status and trading flags now apply per instrument type.
+- `perpsws.MarginTickerPayloadMsg` gains `Time` (`time.Time`). Its `UnmarshalJSON` now requires `time`.
+- `perpsws.MarginUserOrderPayloadMsg` gains `CreatedTime`, `LastUpdateTime` and `ExpirationTime` (all `*time.Time`). Its `UnmarshalJSON` now requires `created_time`.
+- `perpsws.MarginOrderbookDeltaPayloadMsg` gains `Ts` (`*time.Time`).
+- In the `ws` package, `OrderbookDeltaPayloadMsg.Ts`, `TickerPayloadMsg.Time`, `UserOrderPayloadMsg.CreatedTime`, `UserOrderPayloadMsg.LastUpdateTime` and `UserOrderPayloadMsg.ExpirationTime` are no longer marked deprecated. They now carry RFC3339 times with microsecond precision.
+- Doc comments: `IncentiveProgram.PaidOut` means all payments were submitted. `IncentiveProgram.PeriodReward` is the pool for the whole period, split into daily pools for liquidity programs that start on or after January 1, 2027 at 12:00 AM ET. The perps exchange status and orderbook delta docs are updated.
+
 ## v0.20.3, 2026-12-30
 
 - Doc comments only. `IntraExchangeInstanceTransfer`, `IntraExchangeInstanceTransferWithBody`, `IntraExchangeInstanceTransferWithResponse` and `IntraExchangeInstanceTransferWithBodyWithResponse` now say that eligible self-clearing members can transfer whole cents between Predictions shard 0 and their USD futures settlement balance. The transfer uses the primary account on both sides, with the amount in centicents in multiples of 100.

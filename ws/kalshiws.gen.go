@@ -2922,9 +2922,7 @@ type OrderbookDeltaPayloadMsg struct {
 	// Optional - Present only when you caused this orderbook change.
 	// Contains the client_order_id of your order that triggered this delta.
 	ClientOrderID *string `json:"client_order_id,omitempty"`
-	// Deprecated - Optional timestamp for when the orderbook change was recorded (RFC3339, truncated to milliseconds). Use ts_ms instead.
-	//
-	// Deprecated: the schema marks this as deprecated.
+	// Order book update time (RFC3339, microsecond precision).
 	Ts *time.Time `json:"ts,omitempty"`
 	// Optional - Unix timestamp for when the orderbook change was recorded (in milliseconds)
 	TsMs *int64 `json:"ts_ms,omitempty"`
@@ -3097,9 +3095,7 @@ type TickerPayloadMsg struct {
 	Ts int64 `json:"ts"`
 	// Unix timestamp for when the update happened (in milliseconds)
 	TsMs int64 `json:"ts_ms"`
-	// Deprecated - Timestamp for when the update happened (RFC3339, truncated to milliseconds). Use ts_ms instead.
-	//
-	// Deprecated: the schema marks this as deprecated.
+	// Ticker update time (RFC3339, microsecond precision).
 	Time time.Time `json:"time"`
 }
 
@@ -7024,17 +7020,11 @@ type UserOrderPayloadMsg struct {
 	OrderGroupID *string `json:"order_group_id,omitempty"`
 	// Self-trade prevention type
 	SelfTradePreventionType *UserOrderPayloadMsgSelfTradePreventionType `json:"self_trade_prevention_type,omitempty"`
-	// Deprecated - Order creation time in RFC3339 format, truncated to milliseconds. Use created_ts_ms instead.
-	//
-	// Deprecated: the schema marks this as deprecated.
+	// Order creation time (RFC3339, microsecond precision).
 	CreatedTime *time.Time `json:"created_time"`
-	// Deprecated - Last update time in RFC3339 format, truncated to milliseconds. Use last_updated_ts_ms instead.
-	//
-	// Deprecated: the schema marks this as deprecated.
+	// Last update time (RFC3339, microsecond precision).
 	LastUpdateTime *time.Time `json:"last_update_time,omitempty"`
-	// Deprecated - Order expiration time in RFC3339 format, truncated to milliseconds. Use expiration_ts_ms instead.
-	//
-	// Deprecated: the schema marks this as deprecated.
+	// Order expiration time (RFC3339, microsecond precision).
 	ExpirationTime *time.Time `json:"expiration_time,omitempty"`
 	// Order expiration time as a Unix timestamp in milliseconds
 	ExpirationTsMs *int64 `json:"expiration_ts_ms,omitempty"`
